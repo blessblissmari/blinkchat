@@ -91,6 +91,10 @@ export function DM() {
           setMessages((cur) => applyDelete(cur, String(ev.id)));
         } else if (ev.type === 'react') {
           if (!me?.id) return;
+          // Skip echoes of our own reaction — the click site applied an
+          // optimistic toggle already; replaying the server event would
+          // double-count it.
+          if (String(ev.userId) === me.id) return;
           setMessages((cur) =>
             applyReact(cur, {
               id: String(ev.id),

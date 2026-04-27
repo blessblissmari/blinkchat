@@ -87,6 +87,8 @@ export function Room() {
           setMessages((cur) => applyDelete(cur, String(ev.id)));
         } else if (ev.type === 'react') {
           if (!me?.id) return;
+          // Skip echoes of our own reaction — applied optimistically at click.
+          if (String(ev.userId) === me.id) return;
           setMessages((cur) =>
             applyReact(
               cur,
