@@ -16,6 +16,7 @@ export const STRINGS = {
     'nav.signup': 'Create profile',
     'nav.signout': 'Sign out',
     'nav.dashboard': 'Dashboard',
+    'nav.admin': 'Admin',
 
     // common
     'common.loading': '★ Loading…',
@@ -286,6 +287,18 @@ export const STRINGS = {
     'push.toggle.error': "Couldn't update notifications.",
     'push.test.button': 'Send test',
     'push.test.sent': 'Test push sent',
+
+    'badges.admin.title': 'Badge admin',
+    'badges.admin.hint': 'Look up a user by @handle and toggle badges from the catalog.',
+    'badges.admin.searchPh': 'username',
+    'badges.admin.search': 'Find',
+    'badges.admin.grant': 'Grant',
+    'badges.admin.revoke': 'Revoke',
+    'badges.admin.granted': 'Badge granted',
+    'badges.admin.revoked': 'Badge revoked',
+    'badges.admin.none': 'No badges yet',
+    'badges.admin.empty': 'Catalog is empty',
+    'badges.admin.catalog': 'Catalog',
   },
 
   ru: {
@@ -299,6 +312,7 @@ export const STRINGS = {
     'nav.signup': 'Завести профиль',
     'nav.signout': 'Выйти',
     'nav.dashboard': 'Главная',
+    'nav.admin': 'Админ',
 
     'common.loading': '★ Загрузка…',
     'common.cancel': 'Отмена',
@@ -552,6 +566,18 @@ export const STRINGS = {
     'push.toggle.error': 'Не получилось переключить уведомления.',
     'push.test.button': 'Тест',
     'push.test.sent': 'Тестовый пуш отправлен',
+
+    'badges.admin.title': 'Бейджи (админ)',
+    'badges.admin.hint': 'Найди пользователя по @нику и включай/выключай бейджи из каталога.',
+    'badges.admin.searchPh': 'юзернейм',
+    'badges.admin.search': 'Найти',
+    'badges.admin.grant': 'Выдать',
+    'badges.admin.revoke': 'Забрать',
+    'badges.admin.granted': 'Бейдж выдан',
+    'badges.admin.revoked': 'Бейдж забран',
+    'badges.admin.none': 'Бейджей пока нет',
+    'badges.admin.empty': 'Каталог пуст',
+    'badges.admin.catalog': 'Каталог',
   },
 } as const;
 

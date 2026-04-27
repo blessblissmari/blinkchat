@@ -249,3 +249,30 @@ export const blocks = sqliteTable(
     pk: primaryKey({ columns: [t.blockerId, t.blockedId] }),
   }),
 );
+
+export const badges = sqliteTable('badges', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  description: text('description'),
+  emoji: text('emoji'),
+  kind: text('kind').notNull().default('classic'),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const badgeAudit = sqliteTable(
+  'badge_audit',
+  {
+    id: text('id').primaryKey(),
+    actorId: text('actor_id').notNull(),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    badgeId: text('badge_id').notNull(),
+    action: text('action').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => ({
+    target: index('badge_audit_target_idx').on(t.targetId),
+    actor: index('badge_audit_actor_idx').on(t.actorId),
+  }),
+);
