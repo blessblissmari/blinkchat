@@ -1,6 +1,7 @@
 /** Password hashing using PBKDF2-SHA256 via Web Crypto. Workers-friendly. */
 
-const ITERATIONS = 210_000;
+// Cloudflare Workers caps PBKDF2 at 100k iterations (NotSupportedError above).
+const ITERATIONS = 100_000;
 const KEY_LEN = 32; // 256 bits
 
 function bytesToBase64(buf: ArrayBuffer | Uint8Array): string {

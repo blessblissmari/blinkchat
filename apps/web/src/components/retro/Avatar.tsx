@@ -1,4 +1,5 @@
 import type { Status } from '@/types';
+import { apiUrl } from '@/lib/api';
 
 interface Props {
   src: string | null | undefined;
@@ -29,7 +30,7 @@ export function Avatar({ src, username, size = 36, status, className = '' }: Pro
         style={{ fontSize: size * 0.4 }}
       >
         {src ? (
-          <img src={src} alt="" className="w-full h-full object-cover" loading="lazy" />
+          <img src={apiUrl(src)} alt="" className="w-full h-full object-cover" loading="lazy" />
         ) : (
           <span aria-hidden>{initials(username)}</span>
         )}

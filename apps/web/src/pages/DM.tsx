@@ -8,7 +8,7 @@ import { Lightbox } from '@/components/retro/Lightbox';
 import { ReactionRow } from '@/components/retro/Reactions';
 import { MessageActions } from '@/components/retro/MessageActions';
 import { WinkPicker, winkDisplay } from '@/components/retro/WinkPicker';
-import { api, ApiError } from '@/lib/api';
+import { api, apiUrl, ApiError } from '@/lib/api';
 import { connectWs, type WsClient } from '@/lib/ws';
 import { useAuth } from '@/store/auth';
 import type { Message, PublicProfile } from '@/types';
@@ -279,7 +279,7 @@ export function DM() {
                         className="block rounded-md overflow-hidden border border-bc-border focus:outline-none focus:ring-2 focus:ring-bc-accent"
                         aria-label="Open GIF"
                       >
-                        <img src={m.body} alt="gif" className="max-w-full" loading="lazy" />
+                        <img src={apiUrl(m.body)} alt="gif" className="max-w-full" loading="lazy" />
                       </button>
                     ) : editingId === m.id ? (
                       <form

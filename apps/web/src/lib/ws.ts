@@ -14,6 +14,17 @@ export interface WsHandlers {
   onClose?: () => void;
 }
 
+/** Mirror of API_BASE in api.ts so dev proxy still works. */
+const API_BASE: string = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
+function wsUrl(path: string): string {
+  if (API_BASE) {
+    return API_BASE.replace(/^http/i, 'ws') + path;
+  }
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}${path}`;
+}
+
 export function connectWs(path: string, handlers: WsHandlers): WsClient {
   let ws: WebSocket | null = null;
   let closed = false;
@@ -21,8 +32,7 @@ export function connectWs(path: string, handlers: WsHandlers): WsClient {
   const buffer: string[] = [];
 
   const open = () => {
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${location.host}${path}`;
+    const url = wsUrl(path);
     ws = new WebSocket(url);
     ws.onopen = () => {
       attempt = 0;

@@ -27,9 +27,16 @@ export { Room } from './do/Room';
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 app.use('*', async (c, next) => {
-  const origin = c.env.APP_ORIGIN || '*';
+  const allowed = (c.env.APP_ORIGIN || '*')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const handler = cors({
-    origin,
+    origin: (origin) => {
+      if (!origin) return null;
+      if (allowed.includes('*') || allowed.includes(origin)) return origin;
+      return null;
+    },
     credentials: true,
     allowHeaders: ['Content-Type', 'X-BlinkChat-Client'],
     allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],

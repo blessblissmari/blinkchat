@@ -5,24 +5,22 @@ compatibility_flags = ["nodejs_compat"]
 
 # Public-facing values are vars; secrets (TURNSTILE_SECRET_KEY) come from .dev.vars / `wrangler secret put`.
 [vars]
-APP_ORIGIN = "http://localhost:5173"
+APP_ORIGIN = "https://blinkchat.pages.dev,http://localhost:5173"
 USE_TURNSTILE = "0"
 TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
-ADMIN_USERNAMES = ""
+ADMIN_USERNAMES = "admin"
 
 # ---------- Bindings ----------
 
 [[d1_databases]]
 binding = "DB"
 database_name = "blinkchat"
-# Replace with the id you get from `wrangler d1 create blinkchat`.
-database_id = "REPLACE_ME_D1_DB_ID"
+database_id = "d493947b-3b24-40d0-ba29-50e7d6c34a3d"
 migrations_dir = "migrations"
 
 [[kv_namespaces]]
 binding = "KV"
-# Replace with the id you get from `wrangler kv namespace create blinkchat`.
-id = "REPLACE_ME_KV_NAMESPACE_ID"
+id = "74ef357e38664bab979358e60bf7bd14"
 
 [[r2_buckets]]
 binding = "R2"
@@ -35,10 +33,11 @@ bindings = [
   { name = "ROOM", class_name = "Room" },
 ]
 
-# Initial migration registers our DO classes.
+# Initial migration registers our DO classes. SQLite-backed DOs are required
+# on the Workers free plan (and recommended for new namespaces in general).
 [[migrations]]
 tag = "v1"
-new_classes = ["DMChannel", "Room"]
+new_sqlite_classes = ["DMChannel", "Room"]
 
 # ---------- Observability ----------
 [observability]

@@ -8,7 +8,7 @@ import { Lightbox } from '@/components/retro/Lightbox';
 import { ReactionRow } from '@/components/retro/Reactions';
 import { MessageActions } from '@/components/retro/MessageActions';
 import { useAuth } from '@/store/auth';
-import { api, ApiError } from '@/lib/api';
+import { api, apiUrl, ApiError } from '@/lib/api';
 import { connectWs, type WsClient } from '@/lib/ws';
 import type { RoomInfo, RoomMember, RoomMessage } from '@/types';
 import { renderBody, relativeTime } from '@/lib/text';
@@ -277,7 +277,7 @@ export function Room() {
                         className="mt-1 inline-block rounded-md overflow-hidden border border-bc-border focus:outline-none focus:ring-2 focus:ring-bc-accent"
                         aria-label="Open GIF"
                       >
-                        <img src={m.body} alt="gif" className="max-w-xs" loading="lazy" />
+                        <img src={apiUrl(m.body)} alt="gif" className="max-w-xs" loading="lazy" />
                       </button>
                     ) : editingId === m.id ? (
                       <form
