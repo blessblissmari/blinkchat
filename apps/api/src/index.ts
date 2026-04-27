@@ -16,6 +16,7 @@ import { dmsRouter, authorizeDmSend } from './routes/dms';
 import { roomsRouter } from './routes/rooms';
 import { uploadRouter } from './routes/upload';
 import { reportsRouter } from './routes/reports';
+import { pushRouter } from './routes/push';
 import { getDb } from './db/client';
 import { users, profiles, rooms, roomMembers } from './db/schema';
 import { sanitizeSlug, sanitizeUsername } from './lib/sanitize';
@@ -75,6 +76,7 @@ app.route('/api/dms', dmsRouter);
 app.route('/api/rooms', roomsRouter);
 app.route('/api/upload', uploadRouter);
 app.route('/api/reports', reportsRouter);
+app.route('/api/push', pushRouter);
 
 // Media proxy at /media/<R2-key>
 app.get('/media/:key{.+}', async (c) => {

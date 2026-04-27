@@ -9,11 +9,12 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint --max-warnings=0 \"src/**/*.ts\"",
     "db:generate": "drizzle-kit generate",
-    "db:apply:local": "wrangler d1 execute blinkchat --local --file=migrations/0001_init.sql && wrangler d1 execute blinkchat --local --file=migrations/0002_edits_reactions.sql",
-    "db:apply:remote": "wrangler d1 execute blinkchat --remote --file=migrations/0001_init.sql && wrangler d1 execute blinkchat --remote --file=migrations/0002_edits_reactions.sql",
+    "db:apply:local": "wrangler d1 execute blinkchat --local --file=migrations/0001_init.sql && wrangler d1 execute blinkchat --local --file=migrations/0002_edits_reactions.sql && wrangler d1 execute blinkchat --local --file=migrations/0003_push.sql",
+    "db:apply:remote": "wrangler d1 execute blinkchat --remote --file=migrations/0001_init.sql && wrangler d1 execute blinkchat --remote --file=migrations/0002_edits_reactions.sql && wrangler d1 execute blinkchat --remote --file=migrations/0003_push.sql",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
+    "@pushforge/builder": "^2.0.5",
     "drizzle-orm": "^0.36.4",
     "hono": "^4.6.10"
   },

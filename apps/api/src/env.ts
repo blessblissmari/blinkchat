@@ -26,6 +26,12 @@ export interface Env {
   TURNSTILE_SITE_KEY: string;
   TURNSTILE_SECRET_KEY?: string;
   ADMIN_USERNAMES: string;
+  /** VAPID public key, raw 65-byte uncompressed P-256 in base64url. */
+  VAPID_PUBLIC_KEY?: string;
+  /** VAPID private JWK as a JSON string. */
+  VAPID_PRIVATE_JWK?: string;
+  /** mailto: or https: contact for VAPID `sub` claim. */
+  VAPID_CONTACT?: string;
 }
 
 /** Hono `Variables` for typed `c.set/c.get`. */

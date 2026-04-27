@@ -14,6 +14,7 @@ import * as schema from '../db/schema';
 import type { Env } from '../env';
 import { ulid } from '../lib/ids';
 import { sanitizeText } from '../lib/sanitize';
+import { dispatchPushToUser } from '../lib/push';
 
 interface ClientInfo {
   userId: string;
@@ -156,6 +157,46 @@ export class Room implements DurableObject {
         body,
         kind,
         createdAt,
+      });
+      this.maybePushRoom(from, kind, body).catch((err) => {
+        console.error('maybePushRoom', err);
+      });
+    }
+  }
+
+  private async maybePushRoom(from: ClientInfo, kind: string, body: string): Promise<void> {
+    if (!this.roomId) return;
+    const onlineIds = new Set([...this.clients].map((c) => c.userId));
+    const db = drizzle(this.env.DB, { schema });
+    const room = (
+      await db.select({ name: schema.rooms.name, slug: schema.rooms.slug })
+        .from(schema.rooms)
+        .where(eq(schema.rooms.id, this.roomId))
+        .limit(1)
+    )[0];
+    if (!room) return;
+    const members = await db
+      .select({ userId: schema.roomMembers.userId, banned: schema.roomMembers.banned })
+      .from(schema.roomMembers)
+      .where(eq(schema.roomMembers.roomId, this.roomId));
+    const preview =
+      kind === 'gif'
+        ? '🎞 gif'
+        : body.length > 120
+          ? body.slice(0, 117) + '…'
+          : body;
+    const title = `${room.name} · ${from.username}`;
+    for (const m of members) {
+      if (m.banned === 1) continue;
+      if (m.userId === from.userId) continue;
+      if (onlineIds.has(m.userId)) continue;
+      dispatchPushToUser(this.env, null, m.userId, {
+        title,
+        body: preview,
+        icon: '/icon.svg',
+        tag: `room:${this.roomId}`,
+        url: `/room/${room.slug}`,
+        data: { kind: 'room', slug: room.slug },
       });
     }
   }

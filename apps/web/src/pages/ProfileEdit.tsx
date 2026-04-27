@@ -5,6 +5,7 @@ import { Button } from '@/components/retro/Button';
 import { Avatar } from '@/components/retro/Avatar';
 import { StatusPicker } from '@/components/retro/StatusPicker';
 import { ThemeSwitcher } from '@/components/retro/ThemeSwitcher';
+import { PushToggle } from '@/components/retro/PushToggle';
 import { Badge } from '@/components/retro/Badge';
 import { useAuth } from '@/store/auth';
 import { setTheme } from '@/store/theme';
@@ -192,6 +193,12 @@ export function ProfileEdit() {
               {t('profile.sounds')}
             </label>
           </div>
+
+          <fieldset className="bc-card p-3">
+            <legend className="text-sm text-bc-text-muted px-1">{t('push.section.title')}</legend>
+            <p className="text-xs text-bc-text-muted mb-2">{t('push.section.hint')}</p>
+            <PushToggle />
+          </fieldset>
 
           <fieldset className="bc-card p-3">
             <legend className="text-sm text-bc-text-muted px-1">{t('profile.favgifs.title')}</legend>
