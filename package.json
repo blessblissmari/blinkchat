@@ -1,0 +1,29 @@
+{
+  "name": "blinkchat",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Retro buddy-list messenger on Cloudflare's free tier.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm-run-all -p dev:*",
+    "dev:api": "npm --workspace apps/api run dev",
+    "dev:web": "npm --workspace apps/web run dev",
+    "build": "npm --workspace apps/web run build",
+    "deploy:api": "npm --workspace apps/api run deploy",
+    "deploy:web": "npm --workspace apps/web run deploy",
+    "lint": "npm --workspace apps/web run lint && npm --workspace apps/api run lint",
+    "typecheck": "npm --workspace apps/web run typecheck && npm --workspace apps/api run typecheck",
+    "db:generate": "npm --workspace apps/api run db:generate",
+    "db:apply:local": "npm --workspace apps/api run db:apply:local",
+    "db:apply:remote": "npm --workspace apps/api run db:apply:remote"
+  },
+  "devDependencies": {
+    "npm-run-all": "^4.1.5",
+    "prettier": "^3.3.3"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}

@@ -1,0 +1,226 @@
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { Save, Upload } from 'lucide-react';
+import { Window } from '@/components/retro/Window';
+import { Button } from '@/components/retro/Button';
+import { Avatar } from '@/components/retro/Avatar';
+import { StatusPicker } from '@/components/retro/StatusPicker';
+import { ThemeSwitcher } from '@/components/retro/ThemeSwitcher';
+import { Badge } from '@/components/retro/Badge';
+import { useAuth } from '@/store/auth';
+import { setTheme } from '@/store/theme';
+import { api, ApiError } from '@/lib/api';
+import { toast } from '@/components/retro/Toaster';
+import type { Status, Theme } from '@/types';
+
+export function ProfileEdit() {
+  const me = useAuth((s) => s.me);
+  const fetchMe = useAuth((s) => s.fetchMe);
+  const [displayName, setDisplayName] = useState('');
+  const [bio, setBio] = useState('');
+  const [mood, setMood] = useState('');
+  const [statusText, setStatusText] = useState('');
+  const [status, setStatus] = useState<Status>('online');
+  const [theme, setLocalTheme] = useState<Theme>('msn-classic');
+  const [favGifs, setFavGifs] = useState<string[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const gifRefs = [useRef<HTMLInputElement | null>(null), useRef<HTMLInputElement | null>(null), useRef<HTMLInputElement | null>(null)];
+
+  useEffect(() => {
+    if (!me) return;
+    setDisplayName(me.displayName);
+    setBio(me.bio ?? '');
+    setMood(me.mood ?? '');
+    setStatus(me.status);
+    setStatusText(me.statusText ?? '');
+    setLocalTheme(me.theme);
+    setFavGifs(me.favGifs ?? []);
+    setSoundEnabled(me.soundEnabled);
+  }, [me]);
+
+  async function uploadAvatar(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 512 * 1024) return toast('Avatar must be ≤ 512 KB.', 'error');
+    try {
+      const r = await api<{ url: string }>('/api/upload/avatar', {
+        method: 'POST',
+        raw: file,
+        contentType: file.type,
+      });
+      await api('/api/users/me/profile', { method: 'PATCH', body: { avatarUrl: r.url } });
+      await fetchMe();
+      toast('Avatar updated ✿');
+    } catch (err) {
+      if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
+    }
+  }
+
+  async function uploadGif(idx: number, e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) return toast('GIF must be ≤ 4 MB.', 'error');
+    try {
+      const r = await api<{ url: string }>('/api/upload/gif', {
+        method: 'POST',
+        raw: file,
+        contentType: file.type,
+      });
+      const next = [...favGifs];
+      next[idx] = r.url;
+      setFavGifs(next);
+    } catch (err) {
+      if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
+    }
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api('/api/users/me/profile', {
+        method: 'PATCH',
+        body: {
+          displayName,
+          bio,
+          mood,
+          status,
+          statusText,
+          theme,
+          favGifs,
+          soundEnabled,
+        },
+      });
+      setTheme(theme);
+      await fetchMe();
+      toast('Saved ✿');
+    } catch (err) {
+      if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!me) return null;
+  return (
+    <div className="px-3 sm:px-6 py-5 max-w-4xl mx-auto w-full grid lg:grid-cols-3 gap-5">
+      <Window title="Profile" className="lg:col-span-2">
+        <form onSubmit={save} className="p-5 space-y-4">
+          <div className="flex items-center gap-4">
+            <Avatar src={me.avatarUrl} username={me.username} size={72} status={status} />
+            <div>
+              <div className="font-semibold text-lg">{displayName || me.username}</div>
+              <div className="text-sm text-bc-text-muted">@{me.username}</div>
+              <div className="mt-2 flex gap-2">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={uploadAvatar}
+                />
+                <Button type="button" onClick={() => fileRef.current?.click()}>
+                  <Upload size={14} /> Avatar
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <label className="block text-sm">
+            <span className="text-bc-text-muted">Display name</span>
+            <input className="bc-input mt-1" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={30} />
+          </label>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="block text-sm">
+              <span className="text-bc-text-muted">Mood</span>
+              <input className="bc-input mt-1" value={mood} onChange={(e) => setMood(e.target.value)} maxLength={80} />
+            </label>
+            <label className="block text-sm">
+              <span className="text-bc-text-muted">Status text</span>
+              <input className="bc-input mt-1" value={statusText} onChange={(e) => setStatusText(e.target.value)} maxLength={80} />
+            </label>
+          </div>
+
+          <label className="block text-sm">
+            <span className="text-bc-text-muted">Bio</span>
+            <textarea className="bc-input mt-1 min-h-[6rem]" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={500} />
+          </label>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <StatusPicker value={status} onChange={setStatus} />
+            <ThemeSwitcher
+              value={theme}
+              onChange={(t) => {
+                setLocalTheme(t);
+                setTheme(t);
+              }}
+            />
+            <label className="text-sm inline-flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={soundEnabled}
+                onChange={(e) => setSoundEnabled(e.target.checked)}
+              />{' '}
+              Sounds
+            </label>
+          </div>
+
+          <fieldset className="bc-card p-3">
+            <legend className="text-sm text-bc-text-muted px-1">Favorite GIFs (3 max)</legend>
+            <div className="grid grid-cols-3 gap-3 mt-1">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="text-center">
+                  <div className="aspect-square border border-bc-border rounded-md grid place-items-center bg-bc-surface-alt overflow-hidden">
+                    {favGifs[i] ? (
+                      <img src={favGifs[i]} alt={`fav ${i + 1}`} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-bc-text-muted">empty</span>
+                    )}
+                  </div>
+                  <input
+                    ref={gifRefs[i]}
+                    type="file"
+                    accept="image/gif,image/webp"
+                    className="hidden"
+                    onChange={(e) => uploadGif(i, e)}
+                  />
+                  <Button
+                    type="button"
+                    className="mt-1 w-full !justify-center"
+                    onClick={() => gifRefs[i]?.current?.click()}
+                  >
+                    <Upload size={12} /> Replace
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" disabled={busy}>
+              <Save size={14} /> {busy ? 'Saving…' : 'Save profile'}
+            </Button>
+          </div>
+        </form>
+      </Window>
+
+      <aside className="space-y-5">
+        <Window title="Your badges">
+          <div className="p-4 flex flex-wrap gap-2">
+            {(me.badges?.length ? me.badges : ['founder']).map((b) => (
+              <Badge key={b} id={b} />
+            ))}
+          </div>
+        </Window>
+        <Window title="Privacy reminder">
+          <p className="p-4 text-sm text-bc-text-muted">
+            BlinkChat doesn&apos;t require email or phone. Be kind & don&apos;t share creds. To
+            block someone, open their profile.
+          </p>
+        </Window>
+      </aside>
+    </div>
+  );
+}

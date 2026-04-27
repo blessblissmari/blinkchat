@@ -1,0 +1,29 @@
+{
+  "name": "@blinkchat/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --max-warnings=0 \"src/**/*.ts\"",
+    "db:generate": "drizzle-kit generate",
+    "db:apply:local": "wrangler d1 execute blinkchat --local --file=migrations/0001_init.sql",
+    "db:apply:remote": "wrangler d1 execute blinkchat --remote --file=migrations/0001_init.sql",
+    "cf-typegen": "wrangler types"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.36.4",
+    "hono": "^4.6.10"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241218.0",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "drizzle-kit": "^0.28.1",
+    "eslint": "^9.17.0",
+    "typescript": "^5.7.2",
+    "wrangler": "^3.95.0"
+  }
+}
