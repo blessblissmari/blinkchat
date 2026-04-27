@@ -10,12 +10,14 @@ import {
   invites,
   users,
   profiles,
+  messageReactions,
 } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { isTheme, sanitizeSlug, sanitizeText } from '../lib/sanitize';
 import { shortId, ulid } from '../lib/ids';
 import { checkRateLimit } from '../lib/rateLimit';
 import { verifyTurnstile } from '../lib/turnstile';
+import { sanitizeEmoji, sendToRoom, summariseReactions } from '../lib/messageOps';
 
 export const roomsRouter = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -202,6 +204,7 @@ roomsRouter.get('/:slug/messages', async (c) => {
       body: roomMessages.body,
       kind: roomMessages.kind,
       createdAt: roomMessages.createdAt,
+      editedAt: roomMessages.editedAt,
       senderUsername: users.username,
       senderDisplayName: users.displayName,
       senderAvatarUrl: profiles.avatarUrl,
@@ -219,7 +222,22 @@ roomsRouter.get('/:slug/messages', async (c) => {
     .orderBy(desc(roomMessages.createdAt))
     .limit(50);
 
-  return c.json({ messages: rows.slice().sort((a, b) => a.createdAt - b.createdAt) });
+  const messages = rows.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const ids = messages.map((m) => m.id);
+  const reactions = ids.length
+    ? await db
+        .select({
+          messageId: messageReactions.messageId,
+          emoji: messageReactions.emoji,
+          userId: messageReactions.userId,
+        })
+        .from(messageReactions)
+        .where(eq(messageReactions.scope, 'room'))
+    : [];
+  const summary = summariseReactions(reactions, userId, ids);
+  const enriched = messages.map((m) => ({ ...m, reactions: summary[m.id] ?? [] }));
+
+  return c.json({ messages: enriched });
 });
 
 roomsRouter.delete('/:slug/messages/:id', async (c) => {
@@ -240,7 +258,92 @@ roomsRouter.delete('/:slug/messages/:id', async (c) => {
     .update(roomMessages)
     .set({ deletedAt: Date.now(), body: '' })
     .where(eq(roomMessages.id, id));
+  await sendToRoom(c.env, room.id, { type: 'msg.delete', id });
   return c.json({ ok: true });
+});
+
+roomsRouter.patch('/:slug/messages/:id', async (c) => {
+  const userId = requireUser(c);
+  const slug = sanitizeSlug(c.req.param('slug'));
+  const id = c.req.param('id');
+  if (!slug) return c.json({ error: 'invalid_slug' }, 400);
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body.body !== 'string') return c.json({ error: 'invalid_body' }, 400);
+  const db = getDb(c.env);
+  const room = (await db.select().from(rooms).where(eq(rooms.slug, slug)).limit(1))[0];
+  if (!room) return c.json({ error: 'not_found' }, 404);
+  const role = await memberRole(db, room.id, userId);
+  if (!role) return c.json({ error: 'forbidden' }, 403);
+  const m = (await db.select().from(roomMessages).where(eq(roomMessages.id, id)).limit(1))[0];
+  if (!m || m.roomId !== room.id) return c.json({ error: 'not_found' }, 404);
+  if (m.senderId !== userId) return c.json({ error: 'forbidden' }, 403);
+  if (m.kind !== 'text') return c.json({ error: 'cannot_edit' }, 400);
+  if (Date.now() - m.createdAt > 1000 * 60 * 15)
+    return c.json({ error: 'edit_window_expired' }, 400);
+  const next = sanitizeText(body.body, { maxLength: 2000, allowNewlines: true });
+  if (!next) return c.json({ error: 'empty_body' }, 400);
+  const editedAt = Date.now();
+  await db
+    .update(roomMessages)
+    .set({ body: next, editedAt })
+    .where(eq(roomMessages.id, id));
+  await sendToRoom(c.env, room.id, { type: 'msg.edit', id, body: next, editedAt });
+  return c.json({ ok: true, body: next, editedAt });
+});
+
+roomsRouter.post('/:slug/messages/:id/react', async (c) => {
+  const userId = requireUser(c);
+  const slug = sanitizeSlug(c.req.param('slug'));
+  const id = c.req.param('id');
+  if (!slug) return c.json({ error: 'invalid_slug' }, 400);
+  const body = await c.req.json().catch(() => null);
+  const emoji = sanitizeEmoji(body?.emoji);
+  if (!emoji) return c.json({ error: 'invalid_emoji' }, 400);
+  const db = getDb(c.env);
+  const room = (await db.select().from(rooms).where(eq(rooms.slug, slug)).limit(1))[0];
+  if (!room) return c.json({ error: 'not_found' }, 404);
+  const role = await memberRole(db, room.id, userId);
+  if (!role || role.banned === 1) return c.json({ error: 'forbidden' }, 403);
+  const m = (await db.select().from(roomMessages).where(eq(roomMessages.id, id)).limit(1))[0];
+  if (!m || m.roomId !== room.id) return c.json({ error: 'not_found' }, 404);
+
+  const existing = await db
+    .select()
+    .from(messageReactions)
+    .where(
+      and(
+        eq(messageReactions.scope, 'room'),
+        eq(messageReactions.messageId, id),
+        eq(messageReactions.userId, userId),
+        eq(messageReactions.emoji, emoji),
+      ),
+    )
+    .limit(1);
+  let action: 'added' | 'removed';
+  if (existing.length > 0) {
+    await db
+      .delete(messageReactions)
+      .where(
+        and(
+          eq(messageReactions.scope, 'room'),
+          eq(messageReactions.messageId, id),
+          eq(messageReactions.userId, userId),
+          eq(messageReactions.emoji, emoji),
+        ),
+      );
+    action = 'removed';
+  } else {
+    await db.insert(messageReactions).values({
+      scope: 'room',
+      messageId: id,
+      userId,
+      emoji,
+      createdAt: Date.now(),
+    });
+    action = 'added';
+  }
+  await sendToRoom(c.env, room.id, { type: 'react', id, emoji, userId, action });
+  return c.json({ ok: true, action });
 });
 
 // Invites & join -----------------------------------------------------------

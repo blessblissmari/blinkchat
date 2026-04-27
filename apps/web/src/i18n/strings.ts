@@ -250,6 +250,31 @@ export const STRINGS = {
     'reports.failed': 'Failed to load.',
     'reports.status': 'status: {s}',
     'reports.markResolved': 'Mark resolved',
+
+    // message actions
+    'msg.edit': 'Edit',
+    'msg.editing': 'Editing',
+    'msg.editSave': 'Save',
+    'msg.editCancel': 'Cancel',
+    'msg.delete': 'Delete',
+    'msg.confirmDelete': 'Delete this message?',
+    'msg.edited': 'edited',
+    'msg.react': 'React',
+
+    // wink (DM only)
+    'wink.label': 'Wink',
+    'wink.heart': 'Heart',
+    'wink.kiss': 'Kiss',
+    'wink.wave': 'Wave',
+    'wink.star': 'Star',
+    'wink.sparkle': 'Sparkle',
+    'wink.hug': 'Hug',
+    'dm.wink.sentBy': 'sent a wink',
+
+    // errors (additional)
+    'err.cannot_edit': "You can't edit this message.",
+    'err.edit_window_expired': 'Edit window has expired (15 min).',
+    'err.invalid_emoji': 'Pick a reaction from the list.',
   },
 
   ru: {
@@ -483,6 +508,28 @@ export const STRINGS = {
     'reports.failed': 'Не удалось загрузить.',
     'reports.status': 'статус: {s}',
     'reports.markResolved': 'Закрыть',
+
+    'msg.edit': 'Изменить',
+    'msg.editing': 'Редактирую',
+    'msg.editSave': 'Сохранить',
+    'msg.editCancel': 'Отмена',
+    'msg.delete': 'Удалить',
+    'msg.confirmDelete': 'Удалить это сообщение?',
+    'msg.edited': 'изменено',
+    'msg.react': 'Реакция',
+
+    'wink.label': 'Wink',
+    'wink.heart': 'Сердце',
+    'wink.kiss': 'Поцелуй',
+    'wink.wave': 'Привет',
+    'wink.star': 'Звезда',
+    'wink.sparkle': 'Искры',
+    'wink.hug': 'Обнимашки',
+    'dm.wink.sentBy': 'отправил(а) wink',
+
+    'err.cannot_edit': 'Это сообщение нельзя редактировать.',
+    'err.edit_window_expired': 'Время на редактирование вышло (15 мин).',
+    'err.invalid_emoji': 'Выбери реакцию из списка.',
   },
 } as const;
 

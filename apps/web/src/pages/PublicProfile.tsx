@@ -5,6 +5,7 @@ import { Window } from '@/components/retro/Window';
 import { Button } from '@/components/retro/Button';
 import { Avatar } from '@/components/retro/Avatar';
 import { Badge } from '@/components/retro/Badge';
+import { Lightbox } from '@/components/retro/Lightbox';
 import { setTheme } from '@/store/theme';
 import { useAuth } from '@/store/auth';
 import { api, ApiError } from '@/lib/api';
@@ -23,6 +24,7 @@ export function PublicProfile() {
   const [note, setNote] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [lightbox, setLightbox] = useState<string | null>(null);
 
   useEffect(() => {
     if (!username) return;
@@ -147,7 +149,20 @@ export function PublicProfile() {
               <div className="grid grid-cols-3 gap-2 mt-1">
                 {profile.favGifs.map((g, i) =>
                   g ? (
-                    <img key={i} src={g} alt="" className="w-full aspect-square object-cover rounded-md border border-bc-border" loading="lazy" />
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setLightbox(g)}
+                      className="block w-full aspect-square overflow-hidden rounded-md border border-bc-border focus:outline-none focus:ring-2 focus:ring-bc-accent"
+                      aria-label="Open GIF"
+                    >
+                      <img
+                        src={g}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    </button>
                   ) : null,
                 )}
               </div>
@@ -214,6 +229,7 @@ export function PublicProfile() {
           )}
         </div>
       </Window>
+      {lightbox && <Lightbox src={lightbox} alt="GIF" onClose={() => setLightbox(null)} />}
     </div>
   );
 }

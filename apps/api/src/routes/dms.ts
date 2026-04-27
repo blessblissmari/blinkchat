@@ -2,9 +2,10 @@ import { Hono } from 'hono';
 import { and, asc, desc, eq, isNull, lt, or } from 'drizzle-orm';
 import type { Env, Vars } from '../env';
 import { getDb } from '../db/client';
-import { directMessages, blocks, friendships, users } from '../db/schema';
+import { directMessages, blocks, friendships, users, messageReactions } from '../db/schema';
 import { requireUser } from '../lib/auth';
-import { sanitizeUsername } from '../lib/sanitize';
+import { sanitizeUsername, sanitizeText } from '../lib/sanitize';
+import { sendToDm, sanitizeEmoji, summariseReactions } from '../lib/messageOps';
 import { dmChannelId } from '../lib/ids';
 
 export const dmsRouter = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -74,6 +75,7 @@ dmsRouter.get('/with/:username/messages', async (c) => {
       body: directMessages.body,
       kind: directMessages.kind,
       createdAt: directMessages.createdAt,
+      editedAt: directMessages.editedAt,
     })
     .from(directMessages)
     .where(
@@ -86,8 +88,22 @@ dmsRouter.get('/with/:username/messages', async (c) => {
     .orderBy(desc(directMessages.createdAt))
     .limit(50);
 
-  // Return oldest-first for easy rendering.
-  return c.json({ messages: rows.slice().sort((a, b) => a.createdAt - b.createdAt) });
+  const messages = rows.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const ids = messages.map((m) => m.id);
+  const reactions = ids.length
+    ? await db
+        .select({
+          messageId: messageReactions.messageId,
+          emoji: messageReactions.emoji,
+          userId: messageReactions.userId,
+        })
+        .from(messageReactions)
+        .where(eq(messageReactions.scope, 'dm'))
+    : [];
+  const summary = summariseReactions(reactions, userId, ids);
+  const enriched = messages.map((m) => ({ ...m, reactions: summary[m.id] ?? [] }));
+
+  return c.json({ messages: enriched });
 });
 
 dmsRouter.get('/recent', async (c) => {
@@ -131,7 +147,88 @@ dmsRouter.delete('/messages/:id', async (c) => {
     .update(directMessages)
     .set({ deletedAt: Date.now(), body: '' })
     .where(eq(directMessages.id, id));
+  await sendToDm(c.env, m.channelId, { type: 'msg.delete', id });
   return c.json({ ok: true });
+});
+
+dmsRouter.patch('/messages/:id', async (c) => {
+  const userId = requireUser(c);
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body.body !== 'string') return c.json({ error: 'invalid_body' }, 400);
+  const db = getDb(c.env);
+  const m = (await db.select().from(directMessages).where(eq(directMessages.id, id)).limit(1))[0];
+  if (!m) return c.json({ error: 'not_found' }, 404);
+  if (m.senderId !== userId) return c.json({ error: 'forbidden' }, 403);
+  if (m.kind !== 'text') return c.json({ error: 'cannot_edit' }, 400);
+  if (Date.now() - m.createdAt > 1000 * 60 * 15) return c.json({ error: 'edit_window_expired' }, 400);
+  const next = sanitizeText(body.body, { maxLength: 2000, allowNewlines: true });
+  if (!next) return c.json({ error: 'empty_body' }, 400);
+  const editedAt = Date.now();
+  await db
+    .update(directMessages)
+    .set({ body: next, editedAt })
+    .where(eq(directMessages.id, id));
+  await sendToDm(c.env, m.channelId, { type: 'msg.edit', id, body: next, editedAt });
+  return c.json({ ok: true, body: next, editedAt });
+});
+
+dmsRouter.post('/messages/:id/react', async (c) => {
+  const userId = requireUser(c);
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  const emoji = sanitizeEmoji(body?.emoji);
+  if (!emoji) return c.json({ error: 'invalid_emoji' }, 400);
+  const db = getDb(c.env);
+  const m = (await db.select().from(directMessages).where(eq(directMessages.id, id)).limit(1))[0];
+  if (!m) return c.json({ error: 'not_found' }, 404);
+  if (m.senderId !== userId && m.recipientId !== userId)
+    return c.json({ error: 'forbidden' }, 403);
+
+  // Toggle.
+  const existing = await db
+    .select()
+    .from(messageReactions)
+    .where(
+      and(
+        eq(messageReactions.scope, 'dm'),
+        eq(messageReactions.messageId, id),
+        eq(messageReactions.userId, userId),
+        eq(messageReactions.emoji, emoji),
+      ),
+    )
+    .limit(1);
+  let action: 'added' | 'removed';
+  if (existing.length > 0) {
+    await db
+      .delete(messageReactions)
+      .where(
+        and(
+          eq(messageReactions.scope, 'dm'),
+          eq(messageReactions.messageId, id),
+          eq(messageReactions.userId, userId),
+          eq(messageReactions.emoji, emoji),
+        ),
+      );
+    action = 'removed';
+  } else {
+    await db.insert(messageReactions).values({
+      scope: 'dm',
+      messageId: id,
+      userId,
+      emoji,
+      createdAt: Date.now(),
+    });
+    action = 'added';
+  }
+  await sendToDm(c.env, m.channelId, {
+    type: 'react',
+    id,
+    emoji,
+    userId,
+    action,
+  });
+  return c.json({ ok: true, action });
 });
 
 // Helper exported for the DO to hit when persisting messages.

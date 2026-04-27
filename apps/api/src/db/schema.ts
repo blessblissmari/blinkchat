@@ -66,6 +66,7 @@ export const directMessages = sqliteTable(
     body: text('body').notNull(),
     kind: text('kind').notNull().default('text'),
     createdAt: integer('created_at').notNull(),
+    editedAt: integer('edited_at'),
     deletedAt: integer('deleted_at'),
   },
   (t) => ({
@@ -120,10 +121,28 @@ export const roomMessages = sqliteTable(
     body: text('body').notNull(),
     kind: text('kind').notNull().default('text'),
     createdAt: integer('created_at').notNull(),
+    editedAt: integer('edited_at'),
     deletedAt: integer('deleted_at'),
   },
   (t) => ({
     room: index('rm_room_created_idx').on(t.roomId, t.createdAt),
+  }),
+);
+
+export const messageReactions = sqliteTable(
+  'message_reactions',
+  {
+    scope: text('scope').notNull(),
+    messageId: text('message_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: text('emoji').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.scope, t.messageId, t.userId, t.emoji] }),
+    msg: index('message_reactions_msg_idx').on(t.scope, t.messageId),
   }),
 );
 

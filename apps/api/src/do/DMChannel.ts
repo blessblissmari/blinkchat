@@ -35,6 +35,12 @@ export class DMChannel implements DurableObject {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
 
+    if (url.pathname === '/broadcast' && req.method === 'POST') {
+      const payload = (await req.json().catch(() => null)) as unknown;
+      if (payload) this.broadcast(payload);
+      return new Response('ok');
+    }
+
     if (url.pathname === '/ws') {
       if (req.headers.get('upgrade') !== 'websocket')
         return new Response('expected websocket', { status: 400 });
@@ -106,6 +112,23 @@ export class DMChannel implements DurableObject {
         // Persist as a "nudge" message so the recipient sees it offline too.
         const id = await this.persist(from.userId, buddyId, '', 'nudge');
         this.broadcast({ type: 'msg', id, senderId: from.userId, body: '', kind: 'nudge', createdAt: Date.now() });
+        return;
+      }
+      case 'wink': {
+        const ALLOWED = new Set(['heart', 'kiss', 'wave', 'star', 'sparkle', 'hug']);
+        const name = typeof (msg as { name?: unknown }).name === 'string'
+          ? (msg as { name: string }).name
+          : '';
+        if (!ALLOWED.has(name)) return;
+        const id = await this.persist(from.userId, buddyId, name, 'wink');
+        this.broadcast({
+          type: 'msg',
+          id,
+          senderId: from.userId,
+          body: name,
+          kind: 'wink',
+          createdAt: Date.now(),
+        });
         return;
       }
       case 'msg': {

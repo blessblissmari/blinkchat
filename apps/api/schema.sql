@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS direct_messages (
   body TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'text',
   created_at INTEGER NOT NULL,
+  edited_at INTEGER,
   deleted_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS dm_channel_created_idx ON direct_messages(channel_id, created_at);
@@ -81,9 +82,20 @@ CREATE TABLE IF NOT EXISTS room_messages (
   body TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'text',
   created_at INTEGER NOT NULL,
+  edited_at INTEGER,
   deleted_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS rm_room_created_idx ON room_messages(room_id, created_at);
+
+CREATE TABLE IF NOT EXISTS message_reactions (
+  scope TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (scope, message_id, user_id, emoji)
+);
+CREATE INDEX IF NOT EXISTS message_reactions_msg_idx ON message_reactions(scope, message_id);
 
 CREATE TABLE IF NOT EXISTS room_wall (
   id TEXT PRIMARY KEY,

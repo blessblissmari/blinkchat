@@ -4,8 +4,11 @@ import { Send, Settings, Hash } from 'lucide-react';
 import { Window } from '@/components/retro/Window';
 import { Button } from '@/components/retro/Button';
 import { Avatar } from '@/components/retro/Avatar';
+import { Lightbox } from '@/components/retro/Lightbox';
+import { ReactionRow } from '@/components/retro/Reactions';
+import { MessageActions } from '@/components/retro/MessageActions';
 import { useAuth } from '@/store/auth';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { connectWs, type WsClient } from '@/lib/ws';
 import type { RoomInfo, RoomMember, RoomMessage } from '@/types';
 import { renderBody, relativeTime } from '@/lib/text';
@@ -13,11 +16,26 @@ import { setTheme } from '@/store/theme';
 import { sounds } from '@/lib/sound';
 import { toast } from '@/components/retro/Toaster';
 import { useT } from '@/i18n';
+import type { Key } from '@/i18n/strings';
+import { applyDelete, applyEdit, applyReact, toggleMyReaction } from '@/lib/messageOps';
 
 interface RoomPayload {
   room: RoomInfo;
   members: RoomMember[];
   viewerRole: 'owner' | 'mod' | 'member';
+}
+
+function errKey(code: string): Key {
+  switch (code) {
+    case 'cannot_edit':
+      return 'err.cannot_edit';
+    case 'edit_window_expired':
+      return 'err.edit_window_expired';
+    case 'invalid_emoji':
+      return 'err.invalid_emoji';
+    default:
+      return 'common.failed';
+  }
 }
 
 export function Room() {
@@ -29,6 +47,9 @@ export function Room() {
   const [draft, setDraft] = useState('');
   const [presence, setPresence] = useState<Set<string>>(new Set());
   const [typing, setTyping] = useState<Set<string>>(new Set());
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
   const wsRef = useRef<WsClient | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const typingTimers = useRef<Record<string, number>>({});
@@ -58,6 +79,26 @@ export function Room() {
           };
           setMessages((cur) => [...cur, m]);
           if (m.senderId !== me?.id && me?.soundEnabled !== false) sounds.message();
+        } else if (ev.type === 'msg.edit') {
+          setMessages((cur) =>
+            applyEdit(cur, String(ev.id), String(ev.body ?? ''), Number(ev.editedAt ?? Date.now())),
+          );
+        } else if (ev.type === 'msg.delete') {
+          setMessages((cur) => applyDelete(cur, String(ev.id)));
+        } else if (ev.type === 'react') {
+          if (!me?.id) return;
+          setMessages((cur) =>
+            applyReact(
+              cur,
+              {
+                id: String(ev.id),
+                emoji: String(ev.emoji),
+                userId: String(ev.userId),
+                action: ev.action === 'removed' ? 'removed' : 'added',
+              },
+              me.id,
+            ),
+          );
         } else if (ev.type === 'presence') {
           const arr = Array.isArray(ev.members) ? (ev.members as string[]) : [];
           setPresence(new Set(arr));
@@ -101,6 +142,58 @@ export function Room() {
     setDraft('');
   }
 
+  async function react(id: string, emoji: string) {
+    if (!me?.id || !data) return;
+    setMessages((cur) => toggleMyReaction(cur, id, emoji).messages);
+    try {
+      await api(`/api/rooms/${data.room.slug}/messages/${id}/react`, {
+        method: 'POST',
+        body: { emoji },
+      });
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'failed';
+      toast(t(errKey(code)), 'error');
+    }
+  }
+
+  async function deleteMessage(id: string) {
+    if (!data) return;
+    if (!confirm(t('msg.confirmDelete'))) return;
+    setMessages((cur) => applyDelete(cur, id));
+    try {
+      await api(`/api/rooms/${data.room.slug}/messages/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'failed';
+      toast(t(errKey(code)), 'error');
+    }
+  }
+
+  function startEdit(m: RoomMessage) {
+    setEditingId(m.id);
+    setEditingDraft(m.body);
+  }
+
+  async function commitEdit() {
+    if (!editingId || !data) return;
+    const id = editingId;
+    const body = editingDraft.trim();
+    if (!body) {
+      setEditingId(null);
+      return;
+    }
+    try {
+      await api(`/api/rooms/${data.room.slug}/messages/${id}`, {
+        method: 'PATCH',
+        body: { body },
+      });
+      setMessages((cur) => applyEdit(cur, id, body, Date.now()));
+      setEditingId(null);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'failed';
+      toast(t(errKey(code)), 'error');
+    }
+  }
+
   if (!data)
     return (
       <div className="grid h-[60vh] place-items-center text-bc-text-muted animate-twinkle">
@@ -109,6 +202,8 @@ export function Room() {
     );
 
   const { room, members, viewerRole } = data;
+  const canMod = viewerRole === 'owner' || viewerRole === 'mod';
+
   return (
     <div className="px-3 sm:px-6 py-4 max-w-6xl mx-auto w-full grid lg:grid-cols-4 gap-4 flex-1">
       <Window
@@ -131,7 +226,9 @@ export function Room() {
               placeholder={t('room.placeholder', { slug: room.slug })}
               aria-label={t('room.aria', { name: room.name })}
             />
-            <Button type="submit" variant="primary"><Send size={14} /> {t('common.send')}</Button>
+            <Button type="submit" variant="primary">
+              <Send size={14} /> {t('common.send')}
+            </Button>
           </form>
         }
       >
@@ -142,24 +239,82 @@ export function Room() {
           {messages.length === 0 ? (
             <p className="text-sm text-bc-text-muted text-center py-10">{t('room.empty')}</p>
           ) : (
-            messages.map((m) => (
-              <article key={m.id} className="flex items-start gap-2" title={new Date(m.createdAt).toLocaleString()}>
-                <Avatar src={null} username={m.senderUsername ?? '?'} size={28} />
-                <div className="min-w-0">
-                  <div className="text-xs text-bc-text-muted">
-                    <Link to={`/u/${m.senderUsername}`} className="font-medium text-bc-text hover:underline">
-                      @{m.senderUsername}
-                    </Link>{' '}
-                    · {relativeTime(m.createdAt)}
+            messages.map((m) => {
+              const mine = m.senderId === me?.id;
+              const editable =
+                mine && m.kind === 'text' && Date.now() - m.createdAt < 1000 * 60 * 15;
+              return (
+                <article
+                  key={m.id}
+                  className="group flex items-start gap-2"
+                  title={new Date(m.createdAt).toLocaleString()}
+                >
+                  <Avatar src={null} username={m.senderUsername ?? '?'} size={28} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs text-bc-text-muted flex items-center gap-2">
+                      <Link
+                        to={`/u/${m.senderUsername}`}
+                        className="font-medium text-bc-text hover:underline"
+                      >
+                        @{m.senderUsername}
+                      </Link>
+                      <span>· {relativeTime(m.createdAt)}</span>
+                      {m.editedAt ? <span className="italic">({t('msg.edited')})</span> : null}
+                      <span className="ml-auto">
+                        <MessageActions
+                          canEdit={editable}
+                          canDelete={mine || canMod}
+                          onEdit={() => startEdit(m)}
+                          onDelete={() => void deleteMessage(m.id)}
+                          onReact={(e) => void react(m.id, e)}
+                        />
+                      </span>
+                    </div>
+                    {m.kind === 'gif' ? (
+                      <button
+                        type="button"
+                        onClick={() => setLightbox(m.body)}
+                        className="mt-1 inline-block rounded-md overflow-hidden border border-bc-border focus:outline-none focus:ring-2 focus:ring-bc-accent"
+                        aria-label="Open GIF"
+                      >
+                        <img src={m.body} alt="gif" className="max-w-xs" loading="lazy" />
+                      </button>
+                    ) : editingId === m.id ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void commitEdit();
+                        }}
+                        className="flex gap-1 mt-1"
+                      >
+                        <input
+                          autoFocus
+                          className="bc-input flex-1"
+                          value={editingDraft}
+                          onChange={(e) => setEditingDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setEditingId(null);
+                          }}
+                          maxLength={2000}
+                        />
+                        <Button type="submit" variant="primary">
+                          {t('msg.editSave')}
+                        </Button>
+                        <Button type="button" onClick={() => setEditingId(null)}>
+                          {t('msg.editCancel')}
+                        </Button>
+                      </form>
+                    ) : (
+                      <div className="mt-1 break-words">{renderBody(m.body)}</div>
+                    )}
+                    <ReactionRow
+                      reactions={m.reactions ?? []}
+                      onToggle={(e) => void react(m.id, e)}
+                    />
                   </div>
-                  {m.kind === 'gif' ? (
-                    <img src={m.body} alt="gif" className="mt-1 max-w-xs rounded-md border border-bc-border" loading="lazy" />
-                  ) : (
-                    <div className="mt-1 break-words">{renderBody(m.body)}</div>
-                  )}
-                </div>
-              </article>
-            ))
+                </article>
+              );
+            })
           )}
           {typing.size > 0 && (
             <div className="text-xs text-bc-text-muted italic">
@@ -190,12 +345,13 @@ export function Room() {
             ))}
           </ul>
         </Window>
-        {(viewerRole === 'owner' || viewerRole === 'mod') && (
+        {canMod && (
           <Link to={`/room/${room.slug}/settings`} className="bc-button w-full !justify-center">
             <Settings size={14} /> {t('room.settings')}
           </Link>
         )}
       </aside>
+      {lightbox && <Lightbox src={lightbox} alt="GIF" onClose={() => setLightbox(null)} />}
     </div>
   );
 }

@@ -59,12 +59,20 @@ export interface FriendRequest {
   createdAt: number;
 }
 
+export interface Reaction {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
 export interface Message {
   id: string;
   senderId: string;
   body: string;
   kind: 'text' | 'gif' | 'nudge' | 'wink';
   createdAt: number;
+  editedAt?: number | null;
+  reactions?: Reaction[];
 }
 
 export interface RoomMessage extends Message {
