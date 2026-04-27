@@ -1,0 +1,9 @@
+# Local development secrets for `wrangler dev`. Copy to `.dev.vars` and fill in.
+# These NEVER get committed to git.
+
+# Cloudflare Turnstile secret. Get one at https://dash.cloudflare.com/?to=/:account/turnstile.
+# Use the always-passing test secret for local dev:
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Comma-separated list of usernames that are considered admins (can view reports).
+ADMIN_USERNAMES=

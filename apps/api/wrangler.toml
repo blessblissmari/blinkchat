@@ -1,0 +1,45 @@
+name = "blinkchat-api"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Public-facing values are vars; secrets (TURNSTILE_SECRET_KEY) come from .dev.vars / `wrangler secret put`.
+[vars]
+APP_ORIGIN = "http://localhost:5173"
+USE_TURNSTILE = "0"
+TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+ADMIN_USERNAMES = ""
+
+# ---------- Bindings ----------
+
+[[d1_databases]]
+binding = "DB"
+database_name = "blinkchat"
+# Replace with the id you get from `wrangler d1 create blinkchat`.
+database_id = "REPLACE_ME_D1_DB_ID"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+# Replace with the id you get from `wrangler kv namespace create blinkchat`.
+id = "REPLACE_ME_KV_NAMESPACE_ID"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "blinkchat-media"
+
+# Durable Objects
+[durable_objects]
+bindings = [
+  { name = "DM_CHANNEL", class_name = "DMChannel" },
+  { name = "ROOM", class_name = "Room" },
+]
+
+# Initial migration registers our DO classes.
+[[migrations]]
+tag = "v1"
+new_classes = ["DMChannel", "Room"]
+
+# ---------- Observability ----------
+[observability]
+enabled = true

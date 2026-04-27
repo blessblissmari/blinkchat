@@ -1,0 +1,16 @@
+node_modules
+dist
+*.tsbuildinfo
+.wrangler
+.dev.vars
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.turbo
+.vercel
+.cache
+coverage
+.idea
+.vscode
