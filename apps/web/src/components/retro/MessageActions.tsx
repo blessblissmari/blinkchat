@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { ReactionPicker } from './Reactions';
@@ -14,8 +14,8 @@ interface Props {
 
 /**
  * Compact action bar shown on hover next to a message bubble. Provides
- * react / edit / delete buttons. Reaction picker is rendered above the
- * trigger.
+ * react / edit / delete buttons. Reaction picker is rendered through a
+ * portal so it cannot be clipped by the chat scroll container.
  */
 export function MessageActions({
   canEdit,
@@ -27,6 +27,7 @@ export function MessageActions({
 }: Props) {
   const t = useT();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   return (
     <div
@@ -34,26 +35,28 @@ export function MessageActions({
         align === 'right' ? 'order-first' : ''
       }`}
     >
-      <div className="relative inline-flex">
-        <button
-          type="button"
-          onClick={() => setPickerOpen((v) => !v)}
-          className="bc-button !p-1 !text-xs"
-          aria-label={t('msg.react')}
-          title={t('msg.react')}
-        >
-          <span aria-hidden>😊</span>
-        </button>
-        {pickerOpen && (
-          <ReactionPicker
-            onPick={(e) => {
-              onReact(e);
-              setPickerOpen(false);
-            }}
-            onClose={() => setPickerOpen(false)}
-          />
-        )}
-      </div>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setPickerOpen((v) => !v)}
+        className="bc-button !p-1 !text-xs"
+        aria-label={t('msg.react')}
+        title={t('msg.react')}
+        aria-haspopup="menu"
+        aria-expanded={pickerOpen}
+      >
+        <span aria-hidden>😊</span>
+      </button>
+      {pickerOpen && (
+        <ReactionPicker
+          anchor={triggerRef}
+          onPick={(e) => {
+            onReact(e);
+            setPickerOpen(false);
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
       {canEdit && (
         <button
           type="button"

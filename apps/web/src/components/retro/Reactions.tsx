@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Reaction } from '@/types';
 
 export const REACTION_EMOJIS = ['❤️', '✨', '😂', '😮', '😢', '👍', '🌷', '🔥'] as const;
@@ -31,15 +32,78 @@ export function ReactionRow({ reactions, onToggle }: ReactionRowProps) {
 }
 
 interface PickerProps {
+  /** ref to the trigger button so we can anchor the popover to it. */
+  anchor: React.RefObject<HTMLElement | null>;
   onPick: (emoji: string) => void;
   onClose: () => void;
 }
 
-export function ReactionPicker({ onPick, onClose }: PickerProps) {
-  return (
+/**
+ * Reaction picker rendered through a portal with `position: fixed`, so it
+ * isn't clipped by overflow:auto chat containers and never falls outside
+ * the viewport. Computes its own coordinates from the trigger's bounding
+ * rect, flipping above/below to stay on screen.
+ */
+export function ReactionPicker({ anchor, onPick, onClose }: PickerProps) {
+  const popRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = anchor.current;
+    const pop = popRef.current;
+    if (!el || !pop) return;
+    const r = el.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const margin = 6;
+    // prefer above the trigger; flip below if no room.
+    let top = r.top - popRect.height - margin;
+    if (top < margin) top = r.bottom + margin;
+    // horizontally centre on trigger, then clamp into viewport.
+    let left = r.left + r.width / 2 - popRect.width / 2;
+    const maxLeft = window.innerWidth - popRect.width - margin;
+    if (left < margin) left = margin;
+    if (left > maxLeft) left = maxLeft;
+    setPos({ top, left });
+  }, [anchor]);
+
+  // close on outside click / Escape / scroll / resize.
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const pop = popRef.current;
+      const el = anchor.current;
+      const t = e.target as Node | null;
+      if (!t) return;
+      if (pop && pop.contains(t)) return;
+      if (el && el.contains(t)) return;
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onClose, true);
+    window.addEventListener('resize', onClose);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onClose, true);
+      window.removeEventListener('resize', onClose);
+    };
+  }, [anchor, onClose]);
+
+  return createPortal(
     <div
-      onMouseLeave={onClose}
-      className="absolute bottom-full mb-1 z-10 flex gap-0.5 bc-card !p-1 shadow-lg"
+      ref={popRef}
+      role="menu"
+      style={{
+        position: 'fixed',
+        top: pos?.top ?? -9999,
+        left: pos?.left ?? -9999,
+        visibility: pos ? 'visible' : 'hidden',
+        zIndex: 50,
+      }}
+      className="flex gap-0.5 bc-card !p-1 shadow-lg"
     >
       {REACTION_EMOJIS.map((e) => (
         <button
@@ -48,14 +112,14 @@ export function ReactionPicker({ onPick, onClose }: PickerProps) {
           aria-label={`react ${e}`}
           onClick={() => {
             onPick(e);
-            onClose();
           }}
           className="text-base hover:scale-125 transition w-7 h-7 grid place-items-center"
         >
           {e}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -70,16 +134,5 @@ export function ReactionTrigger({ onClick }: { onClick: () => void }) {
     >
       <span aria-hidden>😊</span>
     </button>
-  );
-}
-
-/** Combined picker + trigger: usually you want this. */
-export function ReactionMenu({ onPick }: { onPick: (emoji: string) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative inline-flex">
-      <ReactionTrigger onClick={() => setOpen((v) => !v)} />
-      {open && <ReactionPicker onPick={onPick} onClose={() => setOpen(false)} />}
-    </div>
   );
 }
