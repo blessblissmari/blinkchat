@@ -8,16 +8,9 @@ import { sanitizeText, sanitizeUsername } from '../lib/sanitize';
 import { ulid } from '../lib/ids';
 import { checkRateLimit } from '../lib/rateLimit';
 import { verifyTurnstile } from '../lib/turnstile';
+import { isAdminUsername } from '../lib/admin';
 
 export const reportsRouter = new Hono<{ Bindings: Env; Variables: Vars }>();
-
-function isAdmin(env: Env, username: string): boolean {
-  const list = (env.ADMIN_USERNAMES ?? '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(username.toLowerCase());
-}
 
 reportsRouter.post('/', async (c) => {
   const userId = requireUser(c);
@@ -69,7 +62,7 @@ reportsRouter.get('/', async (c) => {
   const userId = requireUser(c);
   const db = getDb(c.env);
   const me = (await db.select({ username: users.username }).from(users).where(eq(users.id, userId)).limit(1))[0];
-  if (!me || !isAdmin(c.env, me.username)) return c.json({ error: 'forbidden' }, 403);
+  if (!me || !isAdminUsername(c.env, me.username)) return c.json({ error: 'forbidden' }, 403);
 
   const rows = await db
     .select()
@@ -83,7 +76,7 @@ reportsRouter.post('/:id/resolve', async (c) => {
   const userId = requireUser(c);
   const db = getDb(c.env);
   const me = (await db.select({ username: users.username }).from(users).where(eq(users.id, userId)).limit(1))[0];
-  if (!me || !isAdmin(c.env, me.username)) return c.json({ error: 'forbidden' }, 403);
+  if (!me || !isAdminUsername(c.env, me.username)) return c.json({ error: 'forbidden' }, 403);
   const id = c.req.param('id');
   await db.update(reports).set({ status: 'resolved' }).where(eq(reports.id, id));
   return c.json({ ok: true });

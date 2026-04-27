@@ -235,6 +235,24 @@
     border-radius: 4px;
     background: rgb(var(--bc-surface-alt));
     color: rgb(var(--bc-text));
+    display: inline-flex;
+    align-items: center;
+  }
+  .bc-badge-plus {
+    background: linear-gradient(135deg, #ff79c6 0%, #bd93f9 50%, #8be9fd 100%);
+    background-size: 200% 200%;
+    color: #1a1a2e;
+    border-color: #ff79c6;
+    animation: bcBadgePlusShine 4s linear infinite;
+    box-shadow: 0 0 0 1px rgba(255, 121, 198, 0.4), 0 0 12px rgba(189, 147, 249, 0.5);
+  }
+  @keyframes bcBadgePlusShine {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bc-badge-plus { animation: none; }
   }
 
   /* For pixel-room theme: lean into the pixel feel by default. */

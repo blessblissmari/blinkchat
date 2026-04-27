@@ -17,6 +17,8 @@ import { roomsRouter } from './routes/rooms';
 import { uploadRouter } from './routes/upload';
 import { reportsRouter } from './routes/reports';
 import { pushRouter } from './routes/push';
+import { adminRouter } from './routes/admin';
+import { badgesRouter } from './routes/badges';
 import { getDb } from './db/client';
 import { users, profiles, rooms, roomMembers } from './db/schema';
 import { sanitizeSlug, sanitizeUsername } from './lib/sanitize';
@@ -80,6 +82,8 @@ app.route('/api/rooms', roomsRouter);
 app.route('/api/upload', uploadRouter);
 app.route('/api/reports', reportsRouter);
 app.route('/api/push', pushRouter);
+app.route('/api/admin', adminRouter);
+app.route('/api/badges', badgesRouter);
 
 // Media proxy at /media/<R2-key>
 app.get('/media/:key{.+}', async (c) => {

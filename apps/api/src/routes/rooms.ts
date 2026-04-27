@@ -18,6 +18,7 @@ import { shortId, ulid } from '../lib/ids';
 import { checkRateLimit } from '../lib/rateLimit';
 import { verifyTurnstile } from '../lib/turnstile';
 import { sanitizeEmoji, sendToRoom, summariseReactions } from '../lib/messageOps';
+import { grantBadge } from '../lib/badges';
 
 export const roomsRouter = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -114,6 +115,8 @@ roomsRouter.post('/', async (c) => {
     joinedAt: now,
     banned: 0,
   });
+  // Owning a room earns the `hostess` badge — auto-granted, no-op if already there.
+  await grantBadge(c.env, userId, userId, 'hostess').catch(() => undefined);
   return c.json({ id, slug });
 });
 

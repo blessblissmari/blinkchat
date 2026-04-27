@@ -13,6 +13,7 @@ import { PublicProfile } from './pages/PublicProfile';
 import { Room } from './pages/Room';
 import { RoomSettings } from './pages/RoomSettings';
 import { Reports } from './pages/Reports';
+import { AdminBadges } from './pages/AdminBadges';
 import { TopBar } from './components/TopBar';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -97,6 +98,14 @@ export default function App() {
             element={
               <RequireAuth>
                 <Reports />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/badges"
+            element={
+              <RequireAuth>
+                <AdminBadges />
               </RequireAuth>
             }
           />

@@ -48,16 +48,20 @@ export function pushSupported(): boolean {
   );
 }
 
+// We memoise only successful loads. A failed fetch (offline, transient
+// 5xx) used to be cached forever, leaving the UI stuck on
+// "disabled-server" until reload — now subsequent calls retry instead.
 let cachedConfig: PushConfig | null = null;
 
 export async function loadPushConfig(): Promise<PushConfig> {
   if (cachedConfig) return cachedConfig;
   try {
-    cachedConfig = await api<PushConfig>('/api/push/config');
+    const cfg = await api<PushConfig>('/api/push/config');
+    cachedConfig = cfg;
+    return cfg;
   } catch {
-    cachedConfig = { vapidPublicKey: null, enabled: false };
+    return { vapidPublicKey: null, enabled: false };
   }
-  return cachedConfig;
 }
 
 async function ensureRegistration(): Promise<ServiceWorkerRegistration> {

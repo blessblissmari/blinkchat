@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, Settings, MessageSquare, Users, Home } from 'lucide-react';
+import { LogOut, Settings, MessageSquare, Users, Home, Shield } from 'lucide-react';
 import { useAuth } from '@/store/auth';
 import { Avatar } from './retro/Avatar';
 import { LangSwitcher } from './retro/LangSwitcher';
@@ -28,6 +28,11 @@ export function TopBar() {
           <NavLink to="/profile" className={({ isActive }) => navCls(isActive)}>
             <Settings size={14} /> {t('nav.profile')}
           </NavLink>
+          {me.isAdmin ? (
+            <NavLink to="/admin/badges" className={({ isActive }) => navCls(isActive)}>
+              <Shield size={14} /> {t('nav.admin')}
+            </NavLink>
+          ) : null}
         </nav>
       ) : (
         <nav className="hidden sm:flex items-center gap-3 ml-3 text-sm">

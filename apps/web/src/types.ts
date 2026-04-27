@@ -21,6 +21,7 @@ export interface Me {
   favGifs: string[];
   badges: string[];
   soundEnabled: boolean;
+  isAdmin?: boolean;
 }
 
 export interface PublicProfile {

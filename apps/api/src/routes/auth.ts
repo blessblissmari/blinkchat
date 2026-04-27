@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Env, Vars } from '../env';
 import { getDb } from '../db/client';
 import { users, profiles } from '../db/schema';
@@ -9,6 +9,7 @@ import { sanitizeUsername, sanitizeText } from '../lib/sanitize';
 import { createSession, destroySession, requireUser } from '../lib/auth';
 import { verifyTurnstile } from '../lib/turnstile';
 import { checkRateLimit } from '../lib/rateLimit';
+import { isAdminUsername } from '../lib/admin';
 
 export const authRouter = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -41,12 +42,21 @@ authRouter.post('/register', async (c) => {
     passwordSalt: salt,
     createdAt: now,
   });
+
+  // Auto-grant: every new account gets `founder`; the first 100 accounts also
+  // pick up `early`. We count via the cheapest-possible aggregate.
+  const startBadges = ['founder'];
+  const total = (
+    await db.select({ c: sql<number>`count(*)`.as('c') }).from(users)
+  )[0]?.c;
+  if (typeof total === 'number' && total <= 100) startBadges.push('early');
+
   await db.insert(profiles).values({
     userId: id,
     status: 'online',
     theme: 'msn-classic',
     favGifs: '[]',
-    badges: JSON.stringify(['founder']),
+    badges: JSON.stringify(startBadges),
     soundEnabled: 1,
     updatedAt: now,
   });
@@ -122,5 +132,6 @@ authRouter.get('/me', async (c) => {
     favGifs: JSON.parse(r.favGifs ?? '[]'),
     badges: JSON.parse(r.badges ?? '[]'),
     soundEnabled: r.soundEnabled === 1,
+    isAdmin: isAdminUsername(c.env, r.username),
   });
 });
