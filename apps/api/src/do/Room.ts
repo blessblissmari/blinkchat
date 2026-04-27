@@ -33,6 +33,11 @@ export class Room implements DurableObject {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === '/broadcast' && req.method === 'POST') {
+      const payload = (await req.json().catch(() => null)) as unknown;
+      if (payload) this.broadcast(payload);
+      return new Response('ok');
+    }
     if (url.pathname !== '/ws') return new Response('not found', { status: 404 });
     if (req.headers.get('upgrade') !== 'websocket')
       return new Response('expected websocket', { status: 400 });

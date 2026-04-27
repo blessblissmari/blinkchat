@@ -39,10 +39,22 @@ export default {
           '0%, 100%': { opacity: '1' },
           '50%': { opacity: '.5' },
         },
+        fadeIn: {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        winkFloat: {
+          '0%': { transform: 'translateY(0) scale(1)', opacity: '0' },
+          '15%': { transform: 'translateY(-6px) scale(1.1)', opacity: '1' },
+          '85%': { transform: 'translateY(-30px) scale(1.2)', opacity: '1' },
+          '100%': { transform: 'translateY(-60px) scale(1.4)', opacity: '0' },
+        },
       },
       animation: {
         nudge: 'nudge 0.6s ease-in-out',
         twinkle: 'twinkle 2s ease-in-out infinite',
+        fadeIn: 'fadeIn 0.18s ease-out',
+        winkFloat: 'winkFloat 1.6s ease-out forwards',
       },
     },
   },
