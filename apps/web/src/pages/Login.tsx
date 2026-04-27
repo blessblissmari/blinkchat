@@ -7,9 +7,12 @@ import { useAuth } from '@/store/auth';
 import { toast } from '@/components/retro/Toaster';
 import { ApiError } from '@/lib/api';
 import { sounds } from '@/lib/sound';
+import { useT } from '@/i18n';
+import type { Key } from '@/i18n/strings';
 
 export function Login() {
   const navigate = useNavigate();
+  const t = useT();
   const me = useAuth((s) => s.me);
   const config = useAuth((s) => s.config);
   const fetchConfig = useAuth((s) => s.fetchConfig);
@@ -36,8 +39,8 @@ export function Login() {
       sounds.signin();
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) toast(prettyErr(err.code), 'error');
-      else toast('Login failed', 'error');
+      if (err instanceof ApiError) toast(t(prettyErrKey(err.code)), 'error');
+      else toast(t('common.failed'), 'error');
       turnstileRef.current?.reset();
       setToken('');
     } finally {
@@ -47,10 +50,10 @@ export function Login() {
 
   return (
     <div className="grid place-items-center px-4 py-10 flex-1">
-      <Window title="Sign in" className="w-full max-w-sm">
+      <Window title={t('auth.login.title')} className="w-full max-w-sm">
         <form onSubmit={onSubmit} className="p-5 space-y-3">
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Username</span>
+            <span className="text-bc-text-muted">{t('auth.login.username')}</span>
             <input
               className="bc-input mt-1"
               autoComplete="username"
@@ -63,7 +66,7 @@ export function Login() {
             />
           </label>
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Password</span>
+            <span className="text-bc-text-muted">{t('auth.login.password')}</span>
             <input
               type="password"
               className="bc-input mt-1"
@@ -84,10 +87,10 @@ export function Login() {
           )}
           <div className="flex items-center justify-between pt-2">
             <Link to="/register" className="text-sm text-bc-accent-alt hover:underline">
-              No account? Make one →
+              {t('auth.login.noAccount')}
             </Link>
             <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? 'Signing in…' : 'Sign in'}
+              {busy ? t('auth.login.busy') : t('auth.login.submit')}
             </Button>
           </div>
         </form>
@@ -96,15 +99,15 @@ export function Login() {
   );
 }
 
-function prettyErr(code: string): string {
+function prettyErrKey(code: string): Key {
   switch (code) {
     case 'invalid_credentials':
-      return 'Wrong username or password.';
+      return 'err.invalid_credentials';
     case 'rate_limited':
-      return 'Too many attempts. Try again in a minute.';
+      return 'err.rate_limited';
     case 'captcha_failed':
-      return 'Captcha failed. Reload the page and try again.';
+      return 'err.captcha_failed';
     default:
-      return code.replace(/_/g, ' ');
+      return 'common.failed';
   }
 }

@@ -1,12 +1,8 @@
 import type { Status } from '@/types';
+import { useT } from '@/i18n';
+import type { Key } from '@/i18n/strings';
 
-const OPTIONS: { value: Status; label: string }[] = [
-  { value: 'online', label: 'Online' },
-  { value: 'away', label: 'Away' },
-  { value: 'busy', label: 'Busy' },
-  { value: 'invisible', label: 'Invisible' },
-  { value: 'offline', label: 'Offline' },
-];
+const OPTIONS: Status[] = ['online', 'away', 'busy', 'invisible', 'offline'];
 
 interface Props {
   value: Status;
@@ -15,6 +11,7 @@ interface Props {
 }
 
 export function StatusPicker({ value, onChange, className = '' }: Props) {
+  const t = useT();
   return (
     <div className={`inline-flex items-center gap-2 ${className}`}>
       <span className="bc-status-dot" data-status={value} />
@@ -22,11 +19,11 @@ export function StatusPicker({ value, onChange, className = '' }: Props) {
         value={value}
         onChange={(e) => onChange(e.target.value as Status)}
         className="bc-input !py-1 !px-2 text-sm"
-        aria-label="Status"
+        aria-label={t('status.label')}
       >
         {OPTIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
+          <option key={o} value={o}>
+            {t(`status.${o}` as Key)}
           </option>
         ))}
       </select>

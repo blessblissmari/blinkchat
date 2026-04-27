@@ -7,6 +7,7 @@ import { Avatar } from '@/components/retro/Avatar';
 import { api, ApiError } from '@/lib/api';
 import { toast } from '@/components/retro/Toaster';
 import type { Friend, FriendRequest, RoomInfo } from '@/types';
+import { useT } from '@/i18n';
 
 interface FriendsPayload {
   friends: Friend[];
@@ -19,6 +20,7 @@ interface RoomsPayload {
 }
 
 export function Dashboard() {
+  const t = useT();
   const [friends, setFriends] = useState<FriendsPayload | null>(null);
   const [rooms, setRooms] = useState<RoomsPayload | null>(null);
   const [addUser, setAddUser] = useState('');
@@ -39,8 +41,8 @@ export function Dashboard() {
 
   useEffect(() => {
     void refresh();
-    const t = setInterval(refresh, 15_000);
-    return () => clearInterval(t);
+    const id = setInterval(refresh, 15_000);
+    return () => clearInterval(id);
   }, []);
 
   async function sendRequest(e: FormEvent) {
@@ -49,7 +51,7 @@ export function Dashboard() {
     if (!u) return;
     try {
       const r = await api<{ state: string }>(`/api/friends/request/${u}`, { method: 'POST' });
-      toast(r.state === 'accepted' ? 'You are now buddies! ✿' : 'Request sent.');
+      toast(r.state === 'accepted' ? t('pp.becameBuddies') : t('pp.requestSent'));
       setAddUser('');
       void refresh();
     } catch (err) {
@@ -62,31 +64,31 @@ export function Dashboard() {
       await api(`/api/friends/${action}/${id}`, { method: 'POST' });
       void refresh();
     } catch {
-      toast('Failed', 'error');
+      toast(t('common.failed'), 'error');
     }
   }
 
   return (
     <div className="px-3 sm:px-6 py-5 max-w-6xl mx-auto w-full grid lg:grid-cols-3 gap-5">
       <div className="space-y-5 lg:col-span-2">
-        <Window title={<><Users size={14} /> Buddy list</>}>
+        <Window title={<><Users size={14} /> {t('dash.buddies')}</>}>
           <div className="p-4">
             <form onSubmit={sendRequest} className="flex gap-2 mb-4">
               <input
                 className="bc-input"
-                placeholder="Add a buddy by @username"
+                placeholder={t('dash.addBuddy')}
                 value={addUser}
                 onChange={(e) => setAddUser(e.target.value)}
-                aria-label="Add buddy"
+                aria-label={t('dash.addBuddy')}
               />
-              <Button type="submit" variant="primary" aria-label="Send request">
-                <UserPlus size={14} /> Add
+              <Button type="submit" variant="primary" aria-label={t('common.add')}>
+                <UserPlus size={14} /> {t('common.add')}
               </Button>
             </form>
             {friends?.incoming?.length ? (
               <section className="mb-4" aria-labelledby="incoming-h">
                 <h3 id="incoming-h" className="text-xs uppercase tracking-wide text-bc-text-muted mb-2">
-                  Wants to be buddies
+                  {t('dash.incomingTitle')}
                 </h3>
                 <ul className="space-y-2">
                   {friends.incoming.map((r) => (
@@ -96,8 +98,8 @@ export function Dashboard() {
                         <div className="font-medium truncate">{r.requesterDisplayName}</div>
                         <div className="text-xs text-bc-text-muted truncate">@{r.requesterUsername}</div>
                       </div>
-                      <Button onClick={() => respond(r.id, 'accept')} variant="primary">Accept</Button>
-                      <Button onClick={() => respond(r.id, 'reject')}>Skip</Button>
+                      <Button onClick={() => respond(r.id, 'accept')} variant="primary">{t('common.accept')}</Button>
+                      <Button onClick={() => respond(r.id, 'reject')}>{t('common.skip')}</Button>
                     </li>
                   ))}
                 </ul>
@@ -107,10 +109,7 @@ export function Dashboard() {
             {!friends ? (
               <Loading />
             ) : friends.friends.length === 0 ? (
-              <EmptyHint
-                title="No buddies yet."
-                hint="Add someone by their @username — when they accept, they'll show up here with their status and mood."
-              />
+              <EmptyHint title={t('dash.empty.buddies.title')} hint={t('dash.empty.buddies.hint')} />
             ) : (
               <ul className="grid sm:grid-cols-2 gap-2">
                 {friends.friends.map((f) => (
@@ -123,9 +122,9 @@ export function Dashboard() {
                         {f.statusText ? ` · ${f.statusText}` : ''}
                       </div>
                     </div>
-                    <Link to={`/dm/${f.username}`} aria-label={`Chat with ${f.displayName}`}>
+                    <Link to={`/dm/${f.username}`} aria-label={`${t('pp.action.chat')} — ${f.displayName}`}>
                       <Button>
-                        <MessageSquare size={14} /> Chat
+                        <MessageSquare size={14} /> {t('pp.action.chat')}
                       </Button>
                     </Link>
                   </li>
@@ -135,12 +134,10 @@ export function Dashboard() {
 
             {friends?.outgoing?.length ? (
               <section className="mt-4">
-                <h3 className="text-xs uppercase tracking-wide text-bc-text-muted mb-2">Pending invites</h3>
+                <h3 className="text-xs uppercase tracking-wide text-bc-text-muted mb-2">{t('dash.outgoing')}</h3>
                 <ul className="text-sm text-bc-text-muted space-y-1">
                   {friends.outgoing.map((r) => (
-                    <li key={r.id}>
-                      You invited <strong>@{r.addresseeUsername}</strong>
-                    </li>
+                    <li key={r.id}>{t('dash.outgoing.line', { name: r.addresseeUsername ?? '' })}</li>
                   ))}
                 </ul>
               </section>
@@ -148,21 +145,19 @@ export function Dashboard() {
           </div>
         </Window>
 
-        <Window title={<><Hash size={14} /> Rooms</>}>
+        <Window title={<><Hash size={14} /> {t('dash.rooms')}</>}>
           <div className="p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-bc-text-muted">
-                Up to 3 free rooms. Invite-only by default; share an invite code with buddies.
-              </p>
+              <p className="text-sm text-bc-text-muted">{t('dash.rooms.note')}</p>
               <Button variant="primary" onClick={() => setNewRoomOpen((v) => !v)}>
-                <Plus size={14} /> New room
+                <Plus size={14} /> {t('dash.rooms.new')}
               </Button>
             </div>
             {newRoomOpen && <NewRoomForm onCreated={() => { setNewRoomOpen(false); void refresh(); }} />}
             {!rooms ? (
               <Loading />
             ) : rooms.rooms.length === 0 ? (
-              <EmptyHint title="No rooms yet." hint="Make one for your closest friends, or join one with an invite code." />
+              <EmptyHint title={t('dash.rooms.empty.title')} hint={t('dash.rooms.empty.hint')} />
             ) : (
               <ul className="grid sm:grid-cols-2 gap-2">
                 {rooms.rooms.map((r) => (
@@ -171,8 +166,8 @@ export function Dashboard() {
                       {r.name}
                     </Link>
                     <div className="text-xs text-bc-text-muted">
-                      {r.role === 'owner' ? 'You own this' : `Role: ${r.role}`} ·{' '}
-                      {r.visibility === 'hidden' ? 'hidden' : 'invite-only'} ·{' '}
+                      {r.role === 'owner' ? t('dash.room.role.owner') : t('dash.room.role.other', { role: r.role })} ·{' '}
+                      {r.visibility === 'hidden' ? 'hidden' : t('landing.demo.invite')} ·{' '}
                       <span>{r.theme}</span>
                     </div>
                     {r.description && (
@@ -188,11 +183,11 @@ export function Dashboard() {
       </div>
 
       <aside className="space-y-5">
-        <Window title="Tips">
+        <Window title={t('dash.tips.title')}>
           <ul className="p-4 text-sm space-y-2 text-bc-text-muted">
-            <li>· Themes save automatically when you change them in your profile.</li>
-            <li>· Use <strong>Invisible</strong> when you want to lurk — buddies see you offline.</li>
-            <li>· Need quiet? Block + Report from any profile.</li>
+            <li>· {t('dash.tips.1')}</li>
+            <li>· {t('dash.tips.2')}</li>
+            <li>· {t('dash.tips.3')}</li>
           </ul>
         </Window>
       </aside>
@@ -201,6 +196,7 @@ export function Dashboard() {
 }
 
 function NewRoomForm({ onCreated }: { onCreated: () => void }) {
+  const t = useT();
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
@@ -210,11 +206,8 @@ function NewRoomForm({ onCreated }: { onCreated: () => void }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await api('/api/rooms/', {
-        method: 'POST',
-        body: { name, slug, description },
-      });
-      toast('Room created ✿');
+      await api('/api/rooms/', { method: 'POST', body: { name, slug, description } });
+      toast(t('ok.roomCreated'));
       onCreated();
     } catch (err) {
       if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
@@ -225,12 +218,12 @@ function NewRoomForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form onSubmit={submit} className="bc-card p-3 grid sm:grid-cols-2 gap-2">
-      <input className="bc-input" placeholder="Room name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} />
-      <input className="bc-input" placeholder="slug-like-this" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} required pattern="[a-z0-9-]+" minLength={3} maxLength={32} />
-      <input className="bc-input sm:col-span-2" placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} />
+      <input className="bc-input" placeholder={t('dash.newRoom.namePh')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} />
+      <input className="bc-input" placeholder={t('dash.newRoom.slugPh')} value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} required pattern="[a-z0-9-]+" minLength={3} maxLength={32} />
+      <input className="bc-input sm:col-span-2" placeholder={t('dash.newRoom.descPh')} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} />
       <div className="sm:col-span-2 flex justify-end">
         <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? 'Creating…' : 'Create room'}
+          {busy ? t('dash.newRoom.busy') : t('dash.newRoom.create')}
         </Button>
       </div>
     </form>
@@ -238,6 +231,7 @@ function NewRoomForm({ onCreated }: { onCreated: () => void }) {
 }
 
 function JoinRoomForm({ onJoined }: { onJoined: () => void }) {
+  const t = useT();
   const [code, setCode] = useState('');
   return (
     <form
@@ -245,7 +239,7 @@ function JoinRoomForm({ onJoined }: { onJoined: () => void }) {
         e.preventDefault();
         try {
           await api(`/api/rooms/join/${code.trim().toLowerCase()}`, { method: 'POST' });
-          toast('Joined ✿');
+          toast(t('ok.roomJoined'));
           setCode('');
           onJoined();
         } catch (err) {
@@ -256,18 +250,18 @@ function JoinRoomForm({ onJoined }: { onJoined: () => void }) {
     >
       <input
         className="bc-input"
-        placeholder="Have an invite code?"
+        placeholder={t('dash.room.invitePh')}
         value={code}
         onChange={(e) => setCode(e.target.value)}
-        aria-label="Invite code"
+        aria-label={t('dash.room.invitePh')}
       />
-      <Button type="submit">Join</Button>
+      <Button type="submit">{t('dash.room.join')}</Button>
     </form>
   );
 }
 
 function Loading() {
-  return <div className="text-sm text-bc-text-muted animate-twinkle">★ Loading…</div>;
+  return <div className="text-sm text-bc-text-muted animate-twinkle">★ …</div>;
 }
 
 function EmptyHint({ title, hint }: { title: string; hint: string }) {

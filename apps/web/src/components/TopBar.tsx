@@ -2,44 +2,51 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, Settings, MessageSquare, Users, Home } from 'lucide-react';
 import { useAuth } from '@/store/auth';
 import { Avatar } from './retro/Avatar';
+import { LangSwitcher } from './retro/LangSwitcher';
+import { useT } from '@/i18n';
 
 export function TopBar() {
   const me = useAuth((s) => s.me);
   const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
+  const t = useT();
 
   return (
     <header className="border-b border-bc-border bg-gradient-to-b from-white/40 to-transparent backdrop-blur supports-[backdrop-filter]:bg-bc-surface/40 px-3 sm:px-5 py-2 flex items-center gap-3 sticky top-0 z-30">
-      <Link to={me ? '/dashboard' : '/'} className="flex items-center gap-2 font-deco text-bc-accent-alt">
+      <Link
+        to={me ? '/dashboard' : '/'}
+        className="flex items-center gap-2 font-deco text-bc-accent-alt"
+      >
         <span className="text-lg">●</span>
-        <span className="text-sm sm:text-base">BlinkChat</span>
+        <span className="text-sm sm:text-base">{t('brand.name')}</span>
       </Link>
       {me ? (
         <nav className="hidden sm:flex items-center gap-1 ml-3 text-sm">
           <NavLink to="/dashboard" className={({ isActive }) => navCls(isActive)}>
-            <Home size={14} /> Buddies
+            <Home size={14} /> {t('nav.buddies')}
           </NavLink>
           <NavLink to="/profile" className={({ isActive }) => navCls(isActive)}>
-            <Settings size={14} /> Profile
+            <Settings size={14} /> {t('nav.profile')}
           </NavLink>
         </nav>
       ) : (
         <nav className="hidden sm:flex items-center gap-3 ml-3 text-sm">
           <Link to="/login" className="text-bc-text/80 hover:text-bc-text">
-            Login
+            {t('nav.login')}
           </Link>
           <Link to="/register" className="bc-button bc-button-primary text-xs">
-            Create your buddy profile
+            {t('nav.signup')}
           </Link>
         </nav>
       )}
       <div className="ml-auto flex items-center gap-2">
+        <LangSwitcher className="hidden sm:inline-flex" />
         {me ? (
           <>
             <Link
               to={`/u/${me.username}`}
               className="hidden sm:flex items-center gap-2 text-sm bc-pill"
-              title="View public profile"
+              title={t('nav.profile')}
             >
               <Avatar src={me.avatarUrl} username={me.username} size={20} status={me.status} />
               <span className="font-medium">{me.displayName}</span>
@@ -48,23 +55,27 @@ export function TopBar() {
             <button
               type="button"
               className="bc-button"
-              aria-label="Sign out"
+              aria-label={t('nav.signout')}
               onClick={async () => {
                 await logout();
                 navigate('/');
               }}
             >
               <LogOut size={14} />
-              <span className="hidden sm:inline">Sign out</span>
+              <span className="hidden sm:inline">{t('nav.signout')}</span>
             </button>
           </>
         ) : (
           <Link to="/register" className="sm:hidden bc-button bc-button-primary text-xs">
-            <MessageSquare size={14} /> Sign up
+            <MessageSquare size={14} /> {t('nav.signup')}
           </Link>
         )}
         {me && (
-          <Link to="/dashboard" className="sm:hidden bc-button text-xs" aria-label="Dashboard">
+          <Link
+            to="/dashboard"
+            className="sm:hidden bc-button text-xs"
+            aria-label={t('nav.dashboard')}
+          >
             <Users size={14} />
           </Link>
         )}
@@ -76,6 +87,8 @@ export function TopBar() {
 function navCls(active: boolean) {
   return [
     'inline-flex items-center gap-1 px-2 py-1 rounded-md',
-    active ? 'bg-bc-surface text-bc-accent-alt border border-bc-border' : 'text-bc-text/80 hover:text-bc-text',
+    active
+      ? 'bg-bc-surface text-bc-accent-alt border border-bc-border'
+      : 'text-bc-text/80 hover:text-bc-text',
   ].join(' ');
 }

@@ -7,6 +7,7 @@ import { ThemeSwitcher } from '@/components/retro/ThemeSwitcher';
 import { api, ApiError } from '@/lib/api';
 import type { RoomInfo, RoomMember, Theme } from '@/types';
 import { toast } from '@/components/retro/Toaster';
+import { useT } from '@/i18n';
 
 interface RoomPayload {
   room: RoomInfo;
@@ -15,6 +16,7 @@ interface RoomPayload {
 }
 
 export function RoomSettings() {
+  const t = useT();
   const { slug } = useParams<{ slug: string }>();
   const [data, setData] = useState<RoomPayload | null>(null);
   const [name, setName] = useState('');
@@ -44,7 +46,7 @@ export function RoomSettings() {
         method: 'PATCH',
         body: { name, description, theme, visibility },
       });
-      toast('Saved ✿');
+      toast(t('ok.saved'));
       void load();
     } catch (err) {
       if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
@@ -70,76 +72,79 @@ export function RoomSettings() {
   }
   async function muteUser(username: string) {
     await api(`/api/rooms/${slug}/members/${username}/mute`, { method: 'POST', body: { minutes: 10 } }).catch(() => null);
-    toast('Muted for 10 min.');
+    toast(t('rs.muted10m'));
   }
   async function banUser(username: string) {
     await api(`/api/rooms/${slug}/members/${username}/ban`, { method: 'POST' }).catch(() => null);
-    toast('Banned.');
+    toast(t('rs.banned'));
     void load();
   }
 
-  if (!data) return <div className="grid h-[60vh] place-items-center text-bc-text-muted">★ Loading…</div>;
+  if (!data)
+    return (
+      <div className="grid h-[60vh] place-items-center text-bc-text-muted">{t('common.loading')}</div>
+    );
   if (data.viewerRole === 'member')
     return (
       <div className="p-6">
-        <p className="text-bc-text-muted">You don&apos;t have permission to manage this room.</p>
-        <Link to={`/room/${slug}`} className="text-bc-accent-alt hover:underline">Back to room →</Link>
+        <p className="text-bc-text-muted">{t('rs.noPerm')}</p>
+        <Link to={`/room/${slug}`} className="text-bc-accent-alt hover:underline">
+          {t('rs.back')}
+        </Link>
       </div>
     );
 
   return (
     <div className="px-3 sm:px-6 py-5 max-w-4xl mx-auto w-full grid lg:grid-cols-2 gap-5">
-      <Window title="Room settings">
+      <Window title={t('rs.title')}>
         <form onSubmit={save} className="p-5 space-y-3">
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Name</span>
+            <span className="text-bc-text-muted">{t('rs.name')}</span>
             <input className="bc-input mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
           </label>
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Description</span>
+            <span className="text-bc-text-muted">{t('rs.desc')}</span>
             <textarea className="bc-input mt-1 min-h-[5rem]" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} />
           </label>
           <div className="flex flex-wrap items-center gap-3">
-            <ThemeSwitcher value={theme} onChange={(t) => setTheme(t)} />
+            <ThemeSwitcher value={theme} onChange={(th) => setTheme(th)} />
             <label className="text-sm inline-flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={visibility === 'hidden'}
                 onChange={(e) => setVisibility(e.target.checked ? 'hidden' : 'invite')}
               />{' '}
-              Hidden (not listable)
+              {t('rs.hidden')}
             </label>
           </div>
           <div className="flex justify-end">
-            <Button type="submit" variant="primary"><Save size={14} /> Save</Button>
+            <Button type="submit" variant="primary"><Save size={14} /> {t('common.save')}</Button>
           </div>
         </form>
       </Window>
 
-      <Window title="Invites">
+      <Window title={t('rs.invites')}>
         <div className="p-5 space-y-3">
-          <Button onClick={genInvite} variant="primary">Create invite code</Button>
+          <Button onClick={genInvite} variant="primary">{t('rs.createInvite')}</Button>
           {code && (
             <div className="bc-card p-3 flex items-center gap-2">
               <code className="font-mono select-all">{code}</code>
               <Button
                 onClick={() => {
                   void navigator.clipboard.writeText(code);
-                  toast('Copied');
+                  toast(t('common.copied'));
                 }}
-                aria-label="Copy invite"
+                aria-label={t('rs.copyInvite')}
               >
-                <Copy size={14} /> Copy
+                <Copy size={14} /> {t('common.copy')}
               </Button>
             </div>
           )}
-          <p className="text-xs text-bc-text-muted">
-            Codes can be used 25 times and expire after 7 days.
-          </p>
+          <p className="text-xs text-bc-text-muted">{t('rs.codeNote')}</p>
         </div>
       </Window>
 
-      <Window title="Members" className="lg:col-span-2">
+      <Window title={t('room.members')} className="lg:col-span-2">
         <ul className="p-4 space-y-2 text-sm">
           {data.members.map((m) => (
             <li key={m.id} className="flex items-center gap-3 bc-card p-2">
@@ -149,13 +154,13 @@ export function RoomSettings() {
               <span className="bc-pill text-[10px] uppercase">{m.role}</span>
               {data.viewerRole === 'owner' && m.role !== 'owner' && (
                 <Button onClick={() => setRole(m.username, m.role === 'mod' ? 'member' : 'mod')}>
-                  {m.role === 'mod' ? 'Demote' : 'Make mod'}
+                  {m.role === 'mod' ? t('rs.demote') : t('rs.makeMod')}
                 </Button>
               )}
               {m.role !== 'owner' && (
                 <>
-                  <Button onClick={() => muteUser(m.username)}>Mute 10m</Button>
-                  <Button variant="danger" onClick={() => banUser(m.username)}>Ban</Button>
+                  <Button onClick={() => muteUser(m.username)}>{t('rs.mute10m')}</Button>
+                  <Button variant="danger" onClick={() => banUser(m.username)}>{t('rs.ban')}</Button>
                 </>
               )}
             </li>

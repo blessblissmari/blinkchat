@@ -12,6 +12,7 @@ import { renderBody, relativeTime } from '@/lib/text';
 import { setTheme } from '@/store/theme';
 import { sounds } from '@/lib/sound';
 import { toast } from '@/components/retro/Toaster';
+import { useT } from '@/i18n';
 
 interface RoomPayload {
   room: RoomInfo;
@@ -20,6 +21,7 @@ interface RoomPayload {
 }
 
 export function Room() {
+  const t = useT();
   const { slug } = useParams<{ slug: string }>();
   const me = useAuth((s) => s.me);
   const [data, setData] = useState<RoomPayload | null>(null);
@@ -99,7 +101,12 @@ export function Room() {
     setDraft('');
   }
 
-  if (!data) return <div className="grid h-[60vh] place-items-center text-bc-text-muted animate-twinkle">★ Loading…</div>;
+  if (!data)
+    return (
+      <div className="grid h-[60vh] place-items-center text-bc-text-muted animate-twinkle">
+        {t('common.loading')}
+      </div>
+    );
 
   const { room, members, viewerRole } = data;
   return (
@@ -121,10 +128,10 @@ export function Room() {
                 wsRef.current?.send({ type: 'typing' });
               }}
               maxLength={2000}
-              placeholder={`Message #${room.slug}`}
-              aria-label={`Message in ${room.name}`}
+              placeholder={t('room.placeholder', { slug: room.slug })}
+              aria-label={t('room.aria', { name: room.name })}
             />
-            <Button type="submit" variant="primary"><Send size={14} /> Send</Button>
+            <Button type="submit" variant="primary"><Send size={14} /> {t('common.send')}</Button>
           </form>
         }
       >
@@ -133,7 +140,7 @@ export function Room() {
             <div className="bc-card p-3 text-sm text-bc-text-muted">{room.description}</div>
           )}
           {messages.length === 0 ? (
-            <p className="text-sm text-bc-text-muted text-center py-10">Be the first to say hi.</p>
+            <p className="text-sm text-bc-text-muted text-center py-10">{t('room.empty')}</p>
           ) : (
             messages.map((m) => (
               <article key={m.id} className="flex items-start gap-2" title={new Date(m.createdAt).toLocaleString()}>
@@ -156,14 +163,14 @@ export function Room() {
           )}
           {typing.size > 0 && (
             <div className="text-xs text-bc-text-muted italic">
-              {[...typing].slice(0, 3).join(', ')} typing…
+              {t('room.typing', { names: [...typing].slice(0, 3).join(', ') })}
             </div>
           )}
         </div>
       </Window>
 
       <aside className="space-y-4">
-        <Window title="Members">
+        <Window title={t('room.members')}>
           <ul className="p-3 space-y-2 text-sm">
             {members.map((m) => (
               <li key={m.id} className="flex items-center gap-2">
@@ -185,7 +192,7 @@ export function Room() {
         </Window>
         {(viewerRole === 'owner' || viewerRole === 'mod') && (
           <Link to={`/room/${room.slug}/settings`} className="bc-button w-full !justify-center">
-            <Settings size={14} /> Room settings
+            <Settings size={14} /> {t('room.settings')}
           </Link>
         )}
       </aside>

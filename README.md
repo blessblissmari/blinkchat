@@ -1,8 +1,11 @@
-# BlinkChat
+# Братик / Bratik
 
 > *"Messenger for people who miss the old internet."*
+> *«Мессенджер для тех, кто скучает по старому интернету.»*
 
-A retro buddy-list messenger for small private communities — fandoms, artists, RPers, friend pods, queer/alt spaces. MSN/ICQ/Windows Live energy with a modern, fast, accessible UI, built end-to-end on Cloudflare's free tier.
+A retro buddy-list messenger for small private communities — fandoms, artists, RPers, friend pods, queer/alt spaces. MSN/ICQ/Windows Live energy with a modern, fast, accessible UI, built end-to-end on Cloudflare's free tier. Bilingual EN + RU.
+
+> The technical slug `blinkchat` is kept across configs, repo and Cloudflare resources for stability — only visible UI strings have been rebranded to «Братик».
 
 - **Frontend**: React + Vite + TypeScript + Tailwind, deployed to Cloudflare **Pages**.
 - **API**: Hono.js on Cloudflare **Workers**, with Drizzle ORM over **D1**.

@@ -7,9 +7,12 @@ import { useAuth } from '@/store/auth';
 import { toast } from '@/components/retro/Toaster';
 import { ApiError } from '@/lib/api';
 import { sounds } from '@/lib/sound';
+import { useT } from '@/i18n';
+import type { Key } from '@/i18n/strings';
 
 export function Register() {
   const navigate = useNavigate();
+  const t = useT();
   const me = useAuth((s) => s.me);
   const config = useAuth((s) => s.config);
   const fetchConfig = useAuth((s) => s.fetchConfig);
@@ -42,8 +45,8 @@ export function Register() {
       sounds.signin();
       navigate('/profile', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) toast(prettyErr(err.code), 'error');
-      else toast('Sign-up failed', 'error');
+      if (err instanceof ApiError) toast(t(prettyErrKey(err.code)), 'error');
+      else toast(t('common.failed'), 'error');
       turnstileRef.current?.reset();
       setToken('');
     } finally {
@@ -53,10 +56,10 @@ export function Register() {
 
   return (
     <div className="grid place-items-center px-4 py-10 flex-1">
-      <Window title="Make a buddy profile" className="w-full max-w-md">
+      <Window title={t('auth.register.title')} className="w-full max-w-md">
         <form onSubmit={onSubmit} className="p-5 space-y-3">
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Username (lowercase, 3–20)</span>
+            <span className="text-bc-text-muted">{t('auth.register.username')}</span>
             <input
               className="bc-input mt-1"
               value={username}
@@ -69,7 +72,7 @@ export function Register() {
             />
           </label>
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Display name (the cute one)</span>
+            <span className="text-bc-text-muted">{t('auth.register.displayName')}</span>
             <input
               className="bc-input mt-1"
               value={displayName}
@@ -78,7 +81,7 @@ export function Register() {
             />
           </label>
           <label className="block text-sm">
-            <span className="text-bc-text-muted">Password (min 8 chars)</span>
+            <span className="text-bc-text-muted">{t('auth.register.password')}</span>
             <input
               type="password"
               className="bc-input mt-1"
@@ -89,10 +92,7 @@ export function Register() {
               autoComplete="new-password"
             />
           </label>
-          <p className="text-xs text-bc-text-muted">
-            We don&apos;t collect your phone or email. You can log in only with your username and
-            password — pick something memorable.
-          </p>
+          <p className="text-xs text-bc-text-muted">{t('auth.register.privacy')}</p>
           {config?.useTurnstile && config.turnstileSiteKey && (
             <Turnstile
               ref={turnstileRef}
@@ -103,10 +103,10 @@ export function Register() {
           )}
           <div className="flex items-center justify-between pt-2">
             <Link to="/login" className="text-sm text-bc-accent-alt hover:underline">
-              Already have one?
+              {t('auth.register.haveAccount')}
             </Link>
             <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? 'Creating…' : 'Create profile'}
+              {busy ? t('auth.register.busy') : t('auth.register.submit')}
             </Button>
           </div>
         </form>
@@ -115,17 +115,17 @@ export function Register() {
   );
 }
 
-function prettyErr(code: string): string {
+function prettyErrKey(code: string): Key {
   switch (code) {
     case 'username_taken':
-      return 'That username is taken.';
+      return 'err.username_taken';
     case 'invalid_username':
-      return 'Use 3–20 lowercase letters, numbers or _.';
+      return 'err.invalid_username';
     case 'password_too_short':
-      return 'Password must be at least 8 characters.';
+      return 'err.password_too_short';
     case 'captcha_failed':
-      return 'Captcha failed. Reload the page and try again.';
+      return 'err.captcha_failed';
     default:
-      return code.replace(/_/g, ' ');
+      return 'common.failed';
   }
 }

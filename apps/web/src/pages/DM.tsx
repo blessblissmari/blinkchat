@@ -11,8 +11,10 @@ import type { Message, PublicProfile } from '@/types';
 import { renderBody, relativeTime } from '@/lib/text';
 import { sounds } from '@/lib/sound';
 import { toast } from '@/components/retro/Toaster';
+import { useT } from '@/i18n';
 
 export function DM() {
+  const t = useT();
   const { username } = useParams<{ username: string }>();
   const me = useAuth((s) => s.me);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -87,7 +89,7 @@ export function DM() {
 
   function nudge() {
     if (!wsRef.current?.isOpen()) {
-      toast('Not connected yet — try again in a sec.', 'error');
+      toast(t('dm.notConnected'), 'error');
       return;
     }
     wsRef.current.send({ type: 'nudge' });
@@ -113,7 +115,7 @@ export function DM() {
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-2">
           {messages.length === 0 ? (
             <p className="text-sm text-bc-text-muted text-center py-10">
-              Say hi to <strong>{buddy?.displayName ?? username}</strong>.
+              {t('dm.empty', { name: buddy?.displayName ?? username ?? '' })}
             </p>
           ) : (
             messages.map((m) => (
@@ -124,7 +126,7 @@ export function DM() {
               >
                 {m.kind === 'nudge' ? (
                   <div className="bc-pill text-xs">
-                    <Bell size={12} /> {m.senderId === me?.id ? 'You' : buddy?.displayName ?? '@' + username} sent a nudge ·{' '}
+                    <Bell size={12} /> {m.senderId === me?.id ? t('common.you') : (buddy?.displayName ?? '@' + username)} {t('dm.nudge.sentBy')} ·{' '}
                     {relativeTime(m.createdAt)}
                   </div>
                 ) : m.kind === 'gif' ? (
@@ -143,7 +145,7 @@ export function DM() {
             ))
           )}
           {typing && (
-            <div className="text-xs text-bc-text-muted italic">{typing} is typing…</div>
+            <div className="text-xs text-bc-text-muted italic">{t('dm.typing', { name: typing })}</div>
           )}
         </div>
         <form onSubmit={send} className="flex gap-2 p-3 border-t border-bc-border">
@@ -154,15 +156,15 @@ export function DM() {
               setDraft(e.target.value);
               wsRef.current?.send({ type: 'typing' });
             }}
-            placeholder="Type a message…"
-            aria-label="Message"
+            placeholder={t('dm.placeholder')}
+            aria-label={t('dm.placeholder')}
             maxLength={2000}
           />
-          <Button type="button" onClick={nudge} title="Nudge!" aria-label="Send nudge">
-            <Bell size={14} /> Nudge
+          <Button type="button" onClick={nudge} title={t('dm.nudge')} aria-label={t('dm.nudge')}>
+            <Bell size={14} /> {t('dm.nudge')}
           </Button>
-          <Button type="submit" variant="primary" aria-label="Send message">
-            <Send size={14} /> Send
+          <Button type="submit" variant="primary" aria-label={t('common.send')}>
+            <Send size={14} /> {t('common.send')}
           </Button>
         </form>
       </Window>

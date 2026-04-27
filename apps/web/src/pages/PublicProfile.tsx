@@ -11,8 +11,11 @@ import { api, ApiError } from '@/lib/api';
 import { toast } from '@/components/retro/Toaster';
 import type { GuestbookEntry, PublicProfile as PP } from '@/types';
 import { renderBody, relativeTime } from '@/lib/text';
+import { useT } from '@/i18n';
+import type { Key } from '@/i18n/strings';
 
 export function PublicProfile() {
+  const t = useT();
   const { username } = useParams<{ username: string }>();
   const me = useAuth((s) => s.me);
   const [profile, setProfile] = useState<PP | null>(null);
@@ -58,9 +61,9 @@ export function PublicProfile() {
     if (!username) return;
     try {
       await api(`/api/users/block/${username}`, { method: 'POST' });
-      toast('Blocked.');
+      toast(t('pp.blocked'));
     } catch {
-      toast('Failed', 'error');
+      toast(t('common.failed'), 'error');
     }
   }
 
@@ -68,7 +71,7 @@ export function PublicProfile() {
     if (!username) return;
     try {
       await api(`/api/friends/request/${username}`, { method: 'POST' });
-      toast('Request sent.');
+      toast(t('pp.requestSent'));
     } catch (err) {
       if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
     }
@@ -81,7 +84,7 @@ export function PublicProfile() {
         method: 'POST',
         body: { targetUsername: username, reason },
       });
-      toast('Report submitted. Thank you ✿');
+      toast(t('pp.report.thanks'));
       setReportOpen(false);
       setReason('');
     } catch (err) {
@@ -89,7 +92,12 @@ export function PublicProfile() {
     }
   }
 
-  if (!profile) return <div className="grid h-[60vh] place-items-center text-bc-text-muted animate-twinkle">★ Loading…</div>;
+  if (!profile)
+    return (
+      <div className="grid h-[60vh] place-items-center text-bc-text-muted animate-twinkle">
+        {t('common.loading')}
+      </div>
+    );
 
   return (
     <div className="px-3 sm:px-6 py-5 max-w-5xl mx-auto w-full grid lg:grid-cols-3 gap-5">
@@ -100,7 +108,7 @@ export function PublicProfile() {
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl font-semibold">{profile.displayName}</h1>
               <p className="text-sm text-bc-text-muted">
-                @{profile.username} · {profile.status}
+                @{profile.username} · {t(`status.${profile.status}` as Key)}
                 {profile.statusText ? ` · ${profile.statusText}` : ''}
               </p>
               {profile.mood && <p className="mt-2 italic">“{profile.mood}”</p>}
@@ -115,12 +123,12 @@ export function PublicProfile() {
             {me && me.username !== profile.username ? (
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Link to={`/dm/${profile.username}`}>
-                  <Button variant="primary"><MessageSquare size={14} /> Chat</Button>
+                  <Button variant="primary"><MessageSquare size={14} /> {t('pp.action.chat')}</Button>
                 </Link>
-                <Button onClick={addBuddy}><UserPlus size={14} /> Add</Button>
-                <Button onClick={block}><UserX size={14} /> Block</Button>
+                <Button onClick={addBuddy}><UserPlus size={14} /> {t('pp.action.add')}</Button>
+                <Button onClick={block}><UserX size={14} /> {t('pp.action.block')}</Button>
                 <Button onClick={() => setReportOpen((v) => !v)} variant="danger">
-                  <ShieldAlert size={14} /> Report
+                  <ShieldAlert size={14} /> {t('common.report')}
                 </Button>
               </div>
             ) : null}
@@ -128,14 +136,14 @@ export function PublicProfile() {
 
           {profile.bio && (
             <section className="mt-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-bc-text-muted">about</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-bc-text-muted">{t('pp.about')}</h2>
               <p className="mt-1 whitespace-pre-line">{renderBody(profile.bio)}</p>
             </section>
           )}
 
           {profile.favGifs?.filter(Boolean).length ? (
             <section className="mt-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-bc-text-muted">fav gifs</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-bc-text-muted">{t('pp.favgifs')}</h2>
               <div className="grid grid-cols-3 gap-2 mt-1">
                 {profile.favGifs.map((g, i) =>
                   g ? (
@@ -149,7 +157,7 @@ export function PublicProfile() {
           {reportOpen && (
             <form onSubmit={submitReport} className="bc-card mt-4 p-3">
               <label className="block text-sm">
-                <span className="text-bc-text-muted">Why are you reporting?</span>
+                <span className="text-bc-text-muted">{t('pp.report.q')}</span>
                 <textarea
                   className="bc-input mt-1 min-h-[5rem]"
                   value={reason}
@@ -159,36 +167,36 @@ export function PublicProfile() {
                 />
               </label>
               <div className="flex justify-end mt-2">
-                <Button type="submit" variant="danger">Submit report</Button>
+                <Button type="submit" variant="danger">{t('pp.report.submit')}</Button>
               </div>
             </form>
           )}
         </div>
       </Window>
 
-      <Window title="Guestbook">
+      <Window title={t('pp.guestbook')}>
         <div className="p-4 space-y-3">
           {me ? (
             <form onSubmit={postNote} className="space-y-2">
               <textarea
                 className="bc-input min-h-[4rem]"
-                placeholder="Leave a note ✿"
+                placeholder={t('pp.guestbook.placeholder')}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={280}
-                aria-label="Guestbook entry"
+                aria-label={t('pp.guestbook')}
               />
               <div className="flex justify-end">
-                <Button type="submit" variant="primary">Sign</Button>
+                <Button type="submit" variant="primary">{t('pp.guestbook.sign')}</Button>
               </div>
             </form>
           ) : (
             <p className="text-sm text-bc-text-muted">
-              <Link to="/login" className="text-bc-accent-alt hover:underline">Sign in</Link> to leave a note.
+              <Link to="/login" className="text-bc-accent-alt hover:underline">{t('nav.login')}</Link> — {t('pp.guestbook.signinTo')}
             </p>
           )}
           {entries.length === 0 ? (
-            <p className="text-sm text-bc-text-muted">No notes yet.</p>
+            <p className="text-sm text-bc-text-muted">{t('pp.guestbook.empty')}</p>
           ) : (
             <ul className="space-y-2">
               {entries.map((e) => (
