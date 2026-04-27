@@ -28,6 +28,7 @@ export const profiles = sqliteTable('profiles', {
   favGifs: text('fav_gifs').notNull().default('[]'),
   badges: text('badges').notNull().default('[]'),
   soundEnabled: integer('sound_enabled').notNull().default(1),
+  vanity: text('vanity'),
   updatedAt: integer('updated_at').notNull(),
 });
 
@@ -84,9 +85,29 @@ export const rooms = sqliteTable('rooms', {
   description: text('description'),
   theme: text('theme').notNull().default('msn-classic'),
   visibility: text('visibility').notNull().default('invite'),
+  slowmodeSeconds: integer('slowmode_seconds').notNull().default(0),
+  lockdown: integer('lockdown').notNull().default(0),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
+
+export const roomAudit = sqliteTable(
+  'room_audit',
+  {
+    id: text('id').primaryKey(),
+    roomId: text('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    actorId: text('actor_id').notNull(),
+    targetId: text('target_id'),
+    action: text('action').notNull(),
+    payload: text('payload'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => ({
+    roomCreated: index('room_audit_room_created_idx').on(t.roomId, t.createdAt),
+  }),
+);
 
 export const roomMembers = sqliteTable(
   'room_members',

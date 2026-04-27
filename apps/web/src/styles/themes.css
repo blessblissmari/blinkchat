@@ -255,6 +255,24 @@
     .bc-badge-plus { animation: none; }
   }
 
+  /* Animated nick for Plus subscribers — gradient sweep + soft glow. */
+  .bc-nick-plus {
+    background: linear-gradient(90deg, #ff79c6, #bd93f9, #8be9fd, #bd93f9, #ff79c6);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 14px rgba(189, 147, 249, 0.35);
+    animation: bcNickPlusShine 5s linear infinite;
+  }
+  @keyframes bcNickPlusShine {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bc-nick-plus { animation: none; }
+  }
+
   /* For pixel-room theme: lean into the pixel feel by default. */
   [data-theme='pixel-room'] {
     font-family: 'Press Start 2P', monospace;

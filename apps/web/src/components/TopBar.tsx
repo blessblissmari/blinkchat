@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, Settings, MessageSquare, Users, Home, Shield } from 'lucide-react';
+import { LogOut, Settings, MessageSquare, Users, Home, Shield, Sparkles } from 'lucide-react';
 import { useAuth } from '@/store/auth';
 import { Avatar } from './retro/Avatar';
 import { LangSwitcher } from './retro/LangSwitcher';
@@ -28,6 +28,9 @@ export function TopBar() {
           <NavLink to="/profile" className={({ isActive }) => navCls(isActive)}>
             <Settings size={14} /> {t('nav.profile')}
           </NavLink>
+          <NavLink to="/plus" className={({ isActive }) => navCls(isActive)}>
+            <Sparkles size={14} className={me.isPlus ? 'bc-nick-plus' : ''} /> {t('nav.plus')}
+          </NavLink>
           {me.isAdmin ? (
             <NavLink to="/admin/badges" className={({ isActive }) => navCls(isActive)}>
               <Shield size={14} /> {t('nav.admin')}
@@ -54,7 +57,7 @@ export function TopBar() {
               title={t('nav.profile')}
             >
               <Avatar src={me.avatarUrl} username={me.username} size={20} status={me.status} />
-              <span className="font-medium">{me.displayName}</span>
+              <span className={`font-medium ${me.isPlus ? 'bc-nick-plus' : ''}`}>{me.displayName}</span>
               <span className="text-bc-text-muted">@{me.username}</span>
             </Link>
             <button

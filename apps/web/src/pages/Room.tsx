@@ -121,7 +121,13 @@ export function Room() {
             });
           }, 2500);
         } else if (ev.type === 'error') {
-          toast(String(ev.error ?? 'error'), 'error');
+          const errCode = String(ev.error ?? 'error');
+          if (errCode === 'slowmode') {
+            const seconds = Math.ceil(Number(ev.retryInMs ?? 0) / 1000) || 1;
+            toast(`${t('err.slowmode')} (${seconds}s)`, 'error');
+          } else {
+            toast(String(ev.error ?? 'error'), 'error');
+          }
         }
       },
     });
@@ -130,7 +136,7 @@ export function Room() {
       alive = false;
       ws.close();
     };
-  }, [slug, me?.id, me?.soundEnabled, me?.username]);
+  }, [slug, me?.id, me?.soundEnabled, me?.username, t]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });

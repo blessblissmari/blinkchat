@@ -14,6 +14,7 @@ import { Room } from './pages/Room';
 import { RoomSettings } from './pages/RoomSettings';
 import { Reports } from './pages/Reports';
 import { AdminBadges } from './pages/AdminBadges';
+import { Plus } from './pages/Plus';
 import { TopBar } from './components/TopBar';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/u/:username" element={<PublicProfile />} />
+          <Route path="/v/:vanity" element={<PublicProfile />} />
+          <Route path="/plus" element={<Plus />} />
 
           <Route
             path="/dashboard"

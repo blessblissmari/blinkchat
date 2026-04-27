@@ -11,6 +11,7 @@ export type Theme =
 export interface Me {
   id: string;
   username: string;
+  vanity: string | null;
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
@@ -22,11 +23,13 @@ export interface Me {
   badges: string[];
   soundEnabled: boolean;
   isAdmin?: boolean;
+  isPlus?: boolean;
 }
 
 export interface PublicProfile {
   id: string;
   username: string;
+  vanity: string | null;
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
@@ -100,6 +103,18 @@ export interface RoomInfo {
   theme: Theme;
   visibility: 'invite' | 'hidden';
   ownerId: string;
+  slowmodeSeconds: number;
+  lockdown: number;
+}
+
+export interface RoomAuditEntry {
+  id: string;
+  actorId: string;
+  actorName: string | null;
+  targetId: string | null;
+  action: string;
+  payload: string | null;
+  createdAt: number;
 }
 
 export interface GuestbookEntry {

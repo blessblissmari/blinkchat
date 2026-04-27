@@ -120,6 +120,7 @@ authRouter.get('/me', async (c) => {
       favGifs: profiles.favGifs,
       badges: profiles.badges,
       soundEnabled: profiles.soundEnabled,
+      vanity: profiles.vanity,
     })
     .from(users)
     .innerJoin(profiles, eq(profiles.userId, users.id))
@@ -127,11 +128,13 @@ authRouter.get('/me', async (c) => {
     .limit(1);
   const r = rows[0];
   if (!r) return c.json({ error: 'not_found' }, 404);
+  const badges = JSON.parse(r.badges ?? '[]') as string[];
   return c.json({
     ...r,
     favGifs: JSON.parse(r.favGifs ?? '[]'),
-    badges: JSON.parse(r.badges ?? '[]'),
+    badges,
     soundEnabled: r.soundEnabled === 1,
     isAdmin: isAdminUsername(c.env, r.username),
+    isPlus: badges.includes('plus'),
   });
 });

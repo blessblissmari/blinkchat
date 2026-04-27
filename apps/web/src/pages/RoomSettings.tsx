@@ -1,13 +1,30 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Save, Copy } from 'lucide-react';
+import { Save, Copy, Shield } from 'lucide-react';
 import { Window } from '@/components/retro/Window';
 import { Button } from '@/components/retro/Button';
 import { ThemeSwitcher } from '@/components/retro/ThemeSwitcher';
 import { api, ApiError } from '@/lib/api';
-import type { RoomInfo, RoomMember, Theme } from '@/types';
+import type { RoomAuditEntry, RoomInfo, RoomMember, Theme } from '@/types';
 import { toast } from '@/components/retro/Toaster';
 import { useT } from '@/i18n';
+
+const SLOWMODE_OPTIONS: number[] = [0, 5, 10, 30, 60, 300, 900];
+
+function describeAudit(e: RoomAuditEntry): string {
+  let payload: Record<string, unknown> = {};
+  if (e.payload) {
+    try {
+      payload = JSON.parse(e.payload);
+    } catch {
+      /* noop */
+    }
+  }
+  const summary = Object.entries(payload)
+    .map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+    .join(', ');
+  return summary ? `${e.action} (${summary})` : e.action;
+}
 
 interface RoomPayload {
   room: RoomInfo;
@@ -23,7 +40,10 @@ export function RoomSettings() {
   const [description, setDescription] = useState('');
   const [theme, setTheme] = useState<Theme>('msn-classic');
   const [visibility, setVisibility] = useState<'invite' | 'hidden'>('invite');
+  const [slowmode, setSlowmode] = useState(0);
+  const [lockdown, setLockdown] = useState(false);
   const [code, setCode] = useState<string | null>(null);
+  const [audit, setAudit] = useState<RoomAuditEntry[]>([]);
 
   const load = useCallback(async () => {
     if (!slug) return;
@@ -33,6 +53,16 @@ export function RoomSettings() {
     setDescription(p.room.description ?? '');
     setTheme(p.room.theme as Theme);
     setVisibility(p.room.visibility);
+    setSlowmode(p.room.slowmodeSeconds ?? 0);
+    setLockdown(Boolean(p.room.lockdown));
+    if (p.viewerRole !== 'member') {
+      try {
+        const a = await api<{ audit: RoomAuditEntry[] }>(`/api/rooms/${slug}/audit`);
+        setAudit(a.audit);
+      } catch {
+        /* mods only — non-mod members never reach here. */
+      }
+    }
   }, [slug]);
 
   useEffect(() => {
@@ -44,7 +74,14 @@ export function RoomSettings() {
     try {
       await api(`/api/rooms/${slug}`, {
         method: 'PATCH',
-        body: { name, description, theme, visibility },
+        body: {
+          name,
+          description,
+          theme,
+          visibility,
+          slowmodeSeconds: slowmode,
+          lockdown,
+        },
       });
       toast(t('ok.saved'));
       void load();
@@ -117,6 +154,38 @@ export function RoomSettings() {
               {t('rs.hidden')}
             </label>
           </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="block text-sm">
+              <span className="text-bc-text-muted">{t('rs.slowmode')}</span>
+              <select
+                className="bc-input mt-1"
+                value={slowmode}
+                onChange={(e) => setSlowmode(Number(e.target.value))}
+              >
+                {SLOWMODE_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s === 0
+                      ? t('rs.slowmode.off')
+                      : s < 60
+                        ? `${s}s`
+                        : `${Math.round(s / 60)}m`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="text-bc-text-muted">{t('rs.lockdown')}</span>
+              <span className="mt-2 inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={lockdown}
+                  onChange={(e) => setLockdown(e.target.checked)}
+                />
+                <Shield size={14} className={lockdown ? 'text-bc-accent' : 'text-bc-text-muted'} />
+                <span className="text-bc-text-muted">{t('rs.lockdownHint')}</span>
+              </span>
+            </label>
+          </div>
           <div className="flex justify-end">
             <Button type="submit" variant="primary"><Save size={14} /> {t('common.save')}</Button>
           </div>
@@ -166,6 +235,24 @@ export function RoomSettings() {
             </li>
           ))}
         </ul>
+      </Window>
+
+      <Window title={t('rs.audit')} className="lg:col-span-2">
+        {audit.length === 0 ? (
+          <p className="p-4 text-sm text-bc-text-muted">{t('rs.auditEmpty')}</p>
+        ) : (
+          <ul className="p-3 space-y-1 text-xs font-mono max-h-[40vh] overflow-y-auto">
+            {audit.map((e) => (
+              <li key={e.id} className="bc-card !p-2 flex flex-wrap gap-2">
+                <span className="text-bc-text-muted">
+                  {new Date(e.createdAt).toLocaleString()}
+                </span>
+                <span className="font-medium">@{e.actorName ?? '?'}</span>
+                <span className="text-bc-accent-alt">{describeAudit(e)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Window>
     </div>
   );

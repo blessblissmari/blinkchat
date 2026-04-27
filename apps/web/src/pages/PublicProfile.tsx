@@ -17,7 +17,7 @@ import type { Key } from '@/i18n/strings';
 
 export function PublicProfile() {
   const t = useT();
-  const { username } = useParams<{ username: string }>();
+  const { username, vanity } = useParams<{ username?: string; vanity?: string }>();
   const me = useAuth((s) => s.me);
   const [profile, setProfile] = useState<PP | null>(null);
   const [entries, setEntries] = useState<GuestbookEntry[]>([]);
@@ -27,32 +27,37 @@ export function PublicProfile() {
   const [lightbox, setLightbox] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!username) return;
     let alive = true;
-    void api<PP>(`/api/users/by-username/${username}`).then((p) => {
-      if (alive) {
-        setProfile(p);
-        setTheme(p.theme as never);
-      }
+    const lookup = async (): Promise<PP | null> => {
+      if (username) return api<PP>(`/api/users/by-username/${username}`);
+      if (vanity) return api<PP>(`/api/users/by-vanity/${vanity}`);
+      return null;
+    };
+    void lookup().then((p) => {
+      if (!alive || !p) return;
+      setProfile(p);
+      setTheme(p.theme as never);
+      void api<{ entries: GuestbookEntry[] }>(
+        `/api/users/by-username/${p.username}/guestbook`,
+      ).then((r) => alive && setEntries(r.entries));
     });
-    void api<{ entries: GuestbookEntry[] }>(`/api/users/by-username/${username}/guestbook`).then(
-      (r) => alive && setEntries(r.entries),
-    );
     return () => {
       alive = false;
     };
-  }, [username]);
+  }, [username, vanity]);
+
+  const handle = profile?.username ?? username ?? '';
 
   async function postNote(e: FormEvent) {
     e.preventDefault();
-    if (!username || !note.trim()) return;
+    if (!handle || !note.trim()) return;
     try {
-      await api(`/api/users/by-username/${username}/guestbook`, {
+      await api(`/api/users/by-username/${handle}/guestbook`, {
         method: 'POST',
         body: { body: note },
       });
       setNote('');
-      const r = await api<{ entries: GuestbookEntry[] }>(`/api/users/by-username/${username}/guestbook`);
+      const r = await api<{ entries: GuestbookEntry[] }>(`/api/users/by-username/${handle}/guestbook`);
       setEntries(r.entries);
     } catch (err) {
       if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
@@ -60,9 +65,9 @@ export function PublicProfile() {
   }
 
   async function block() {
-    if (!username) return;
+    if (!handle) return;
     try {
-      await api(`/api/users/block/${username}`, { method: 'POST' });
+      await api(`/api/users/block/${handle}`, { method: 'POST' });
       toast(t('pp.blocked'));
     } catch {
       toast(t('common.failed'), 'error');
@@ -70,9 +75,9 @@ export function PublicProfile() {
   }
 
   async function addBuddy() {
-    if (!username) return;
+    if (!handle) return;
     try {
-      await api(`/api/friends/request/${username}`, { method: 'POST' });
+      await api(`/api/friends/request/${handle}`, { method: 'POST' });
       toast(t('pp.requestSent'));
     } catch (err) {
       if (err instanceof ApiError) toast(err.code.replace(/_/g, ' '), 'error');
@@ -84,7 +89,7 @@ export function PublicProfile() {
     try {
       await api('/api/reports/', {
         method: 'POST',
-        body: { targetUsername: username, reason },
+        body: { targetUsername: handle, reason },
       });
       toast(t('pp.report.thanks'));
       setReportOpen(false);
@@ -108,9 +113,17 @@ export function PublicProfile() {
           <div className="flex flex-wrap items-start gap-4">
             <Avatar src={profile.avatarUrl} username={profile.username} size={84} status={profile.status} />
             <div className="flex-1 min-w-0">
-              <h1 className="text-2xl font-semibold">{profile.displayName}</h1>
+              <h1
+                className={`text-2xl font-semibold ${
+                  profile.badges?.includes('plus') ? 'bc-nick-plus' : ''
+                }`}
+              >
+                {profile.displayName}
+              </h1>
               <p className="text-sm text-bc-text-muted">
-                @{profile.username} · {t(`status.${profile.status}` as Key)}
+                @{profile.username}
+                {profile.vanity ? ` · /v/${profile.vanity}` : ''} ·{' '}
+                {t(`status.${profile.status}` as Key)}
                 {profile.statusText ? ` · ${profile.statusText}` : ''}
               </p>
               {profile.mood && <p className="mt-2 italic">“{profile.mood}”</p>}

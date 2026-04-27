@@ -26,6 +26,11 @@ interface ClientInfo {
 export class Room implements DurableObject {
   private clients = new Set<ClientInfo>();
   private roomId: string | null = null;
+  // Cached slowmode_seconds — refreshed lazily and on /admin/refresh.
+  private slowmodeSeconds = 0;
+  private slowmodeLoadedAt = 0;
+  // Per-user last successful message timestamp for slowmode enforcement.
+  private lastMsgAt = new Map<string, number>();
 
   constructor(
     private state: DurableObjectState,
@@ -37,6 +42,11 @@ export class Room implements DurableObject {
     if (url.pathname === '/broadcast' && req.method === 'POST') {
       const payload = (await req.json().catch(() => null)) as unknown;
       if (payload) this.broadcast(payload);
+      return new Response('ok');
+    }
+    if (url.pathname === '/admin/refresh' && req.method === 'POST') {
+      // Force-reload slowmode from D1 next time it's needed.
+      this.slowmodeLoadedAt = 0;
       return new Response('ok');
     }
     if (url.pathname !== '/ws') return new Response('not found', { status: 404 });
@@ -139,8 +149,33 @@ export class Room implements DurableObject {
         return;
       }
 
+      // Slowmode: owners and mods bypass; everyone else must wait
+      // `slowmodeSeconds` between successful messages.
+      const slowmode = await this.getSlowmodeSeconds(db);
+      if (slowmode > 0 && from.role !== 'owner' && from.role !== 'mod') {
+        const last = this.lastMsgAt.get(from.userId) ?? 0;
+        const elapsed = Date.now() - last;
+        const waitMs = slowmode * 1000 - elapsed;
+        if (waitMs > 0) {
+          try {
+            from.ws.send(
+              JSON.stringify({
+                type: 'error',
+                error: 'slowmode',
+                retryInMs: waitMs,
+                slowmodeSeconds: slowmode,
+              }),
+            );
+          } catch {
+            /* noop */
+          }
+          return;
+        }
+      }
+
       const id = ulid();
       const createdAt = Date.now();
+      this.lastMsgAt.set(from.userId, createdAt);
       await db.insert(schema.roomMessages).values({
         id,
         roomId: this.roomId,
@@ -199,6 +234,26 @@ export class Room implements DurableObject {
         data: { kind: 'room', slug: room.slug },
       });
     }
+  }
+
+  /** Read slowmode_seconds from the room row, cached for 60s. */
+  private async getSlowmodeSeconds(
+    db: ReturnType<typeof drizzle<typeof schema>>,
+  ): Promise<number> {
+    if (!this.roomId) return 0;
+    if (this.slowmodeLoadedAt && Date.now() - this.slowmodeLoadedAt < 60_000) {
+      return this.slowmodeSeconds;
+    }
+    const row = (
+      await db
+        .select({ s: schema.rooms.slowmodeSeconds })
+        .from(schema.rooms)
+        .where(eq(schema.rooms.id, this.roomId))
+        .limit(1)
+    )[0];
+    this.slowmodeSeconds = row?.s ?? 0;
+    this.slowmodeLoadedAt = Date.now();
+    return this.slowmodeSeconds;
   }
 
   private broadcast(payload: unknown): void {
