@@ -7,6 +7,7 @@ import {
   roomMembers,
   roomMessages,
   roomWall,
+  roomAudit,
   invites,
   users,
   profiles,
@@ -19,6 +20,7 @@ import { checkRateLimit } from '../lib/rateLimit';
 import { verifyTurnstile } from '../lib/turnstile';
 import { sanitizeEmoji, sendToRoom, summariseReactions } from '../lib/messageOps';
 import { grantBadge } from '../lib/badges';
+import { logRoomAudit } from '../lib/roomAudit';
 
 export const roomsRouter = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -181,8 +183,60 @@ roomsRouter.patch('/:slug', async (c) => {
   if (body.visibility) {
     updates.visibility = body.visibility === 'hidden' ? 'hidden' : 'invite';
   }
+  if (body.slowmodeSeconds !== undefined) {
+    const allowed = [0, 5, 10, 30, 60, 300, 900];
+    const v = Number(body.slowmodeSeconds);
+    if (!allowed.includes(v)) return c.json({ error: 'invalid_slowmode' }, 400);
+    updates.slowmodeSeconds = v;
+  }
+  if (body.lockdown !== undefined) {
+    updates.lockdown = body.lockdown ? 1 : 0;
+  }
   await db.update(rooms).set(updates).where(eq(rooms.id, room.id));
+
+  // Bump the room DO so it picks up the new slowmode/lockdown without
+  // waiting for in-memory state to expire. Best-effort.
+  if (updates.slowmodeSeconds !== undefined || updates.lockdown !== undefined) {
+    try {
+      const stub = c.env.ROOM.get(c.env.ROOM.idFromName(room.id));
+      await stub.fetch('https://room/admin/refresh', { method: 'POST' });
+    } catch {
+      /* noop */
+    }
+  }
+
+  await logRoomAudit(c.env, room.id, userId, 'room.update', {
+    payload: Object.fromEntries(Object.entries(updates).filter(([k]) => k !== 'updatedAt')),
+  });
   return c.json({ ok: true });
+});
+
+roomsRouter.get('/:slug/audit', async (c) => {
+  const userId = requireUser(c);
+  const slug = sanitizeSlug(c.req.param('slug'));
+  if (!slug) return c.json({ error: 'invalid_slug' }, 400);
+  const db = getDb(c.env);
+  const room = (await db.select().from(rooms).where(eq(rooms.slug, slug)).limit(1))[0];
+  if (!room) return c.json({ error: 'not_found' }, 404);
+  const me = await memberRole(db, room.id, userId);
+  if (!me || (me.role !== 'owner' && me.role !== 'mod'))
+    return c.json({ error: 'forbidden' }, 403);
+  const rows = await db
+    .select({
+      id: roomAudit.id,
+      actorId: roomAudit.actorId,
+      actorName: users.username,
+      targetId: roomAudit.targetId,
+      action: roomAudit.action,
+      payload: roomAudit.payload,
+      createdAt: roomAudit.createdAt,
+    })
+    .from(roomAudit)
+    .leftJoin(users, eq(users.id, roomAudit.actorId))
+    .where(eq(roomAudit.roomId, room.id))
+    .orderBy(desc(roomAudit.createdAt))
+    .limit(100);
+  return c.json({ audit: rows });
 });
 
 // Messages -----------------------------------------------------------------
@@ -262,6 +316,12 @@ roomsRouter.delete('/:slug/messages/:id', async (c) => {
     .set({ deletedAt: Date.now(), body: '' })
     .where(eq(roomMessages.id, id));
   await sendToRoom(c.env, room.id, { type: 'msg.delete', id });
+  if (m.senderId !== userId) {
+    await logRoomAudit(c.env, room.id, userId, 'message.delete', {
+      targetId: m.senderId,
+      payload: { messageId: id },
+    });
+  }
   return c.json({ ok: true });
 });
 
@@ -391,12 +451,23 @@ roomsRouter.post('/join/:code', async (c) => {
   const existing = await memberRole(db, room.id, userId);
   if (existing?.banned === 1) return c.json({ error: 'banned' }, 403);
   if (!existing) {
+    if (room.lockdown === 1) return c.json({ error: 'lockdown' }, 423);
+    // Anti-raid: cap new joins through invite codes to a moving window.
+    const rl = await checkRateLimit(c.env, room.id, {
+      scope: 'room-join',
+      windowSeconds: 600,
+      max: 30,
+    });
+    if (!rl.allowed) return c.json({ error: 'raid_throttled' }, 429);
     await db.insert(roomMembers).values({
       roomId: room.id,
       userId,
       role: 'member',
       joinedAt: Date.now(),
       banned: 0,
+    });
+    await logRoomAudit(c.env, room.id, userId, 'member.join', {
+      payload: { code },
     });
   }
   await db.update(invites).set({ usesLeft: inv.usesLeft - 1 }).where(eq(invites.code, code));
@@ -434,6 +505,10 @@ roomsRouter.post('/:slug/members/:username/role', async (c) => {
     .update(roomMembers)
     .set({ role: newRole })
     .where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, target.id)));
+  await logRoomAudit(c.env, room.id, userId, 'member.role', {
+    targetId: target.id,
+    payload: { role: newRole },
+  });
   return c.json({ ok: true });
 });
 
@@ -462,6 +537,10 @@ roomsRouter.post('/:slug/members/:username/mute', async (c) => {
     .update(roomMembers)
     .set({ mutedUntil: until })
     .where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, target.id)));
+  await logRoomAudit(c.env, room.id, userId, 'member.mute', {
+    targetId: target.id,
+    payload: { minutes, until },
+  });
   return c.json({ ok: true, until });
 });
 
@@ -488,6 +567,7 @@ roomsRouter.post('/:slug/members/:username/ban', async (c) => {
     .update(roomMembers)
     .set({ banned: 1 })
     .where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, target.id)));
+  await logRoomAudit(c.env, room.id, userId, 'member.ban', { targetId: target.id });
   return c.json({ ok: true });
 });
 

@@ -100,6 +100,18 @@ export interface RoomInfo {
   theme: Theme;
   visibility: 'invite' | 'hidden';
   ownerId: string;
+  slowmodeSeconds: number;
+  lockdown: number;
+}
+
+export interface RoomAuditEntry {
+  id: string;
+  actorId: string;
+  actorName: string | null;
+  targetId: string | null;
+  action: string;
+  payload: string | null;
+  createdAt: number;
 }
 
 export interface GuestbookEntry {

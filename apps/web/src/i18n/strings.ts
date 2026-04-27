@@ -246,6 +246,13 @@ export const STRINGS = {
     'rs.ban': 'Ban',
     'rs.noPerm': "You don't have permission to manage this room.",
     'rs.back': 'Back to room →',
+    'rs.slowmode': 'Slow mode',
+    'rs.slowmode.off': 'Off',
+    'rs.lockdown': 'Lockdown',
+    'rs.lockdownHint': 'Block new joins via invite code (anti-raid)',
+    'rs.audit': 'Mod audit log',
+    'rs.auditEmpty': 'No moderator actions yet.',
+    'err.slowmode': 'Slow mode is on, please wait',
 
     // reports (additional)
     'reports.failed': 'Failed to load.',
@@ -529,6 +536,13 @@ export const STRINGS = {
     'rs.ban': 'Бан',
     'rs.noPerm': 'У тебя нет прав управлять этой комнатой.',
     'rs.back': 'К комнате →',
+    'rs.slowmode': 'Слоумод',
+    'rs.slowmode.off': 'Выкл',
+    'rs.lockdown': 'Локдаун',
+    'rs.lockdownHint': 'Закрыть приём по инвайту (анти-рейд)',
+    'rs.audit': 'Журнал модерации',
+    'rs.auditEmpty': 'Пока ничего не происходило.',
+    'err.slowmode': 'Включён слоумод, подожди',
 
     'reports.failed': 'Не удалось загрузить.',
     'reports.status': 'статус: {s}',
