@@ -17,6 +17,7 @@ export const STRINGS = {
     'nav.signout': 'Sign out',
     'nav.dashboard': 'Dashboard',
     'nav.admin': 'Admin',
+    'nav.plus': 'Plus',
 
     // common
     'common.loading': '★ Loading…',
@@ -145,6 +146,31 @@ export const STRINGS = {
     'profile.privacy.title': 'Privacy reminder',
     'profile.privacy.body':
       "Братик doesn't require email or phone. Be kind & don't share creds. To block someone, open their profile.",
+    'profile.vanity.title': 'Vanity URL (Plus)',
+    'profile.vanity.hint': 'Pick a short handle. /v/yourname will lead to your profile.',
+    'profile.vanity.placeholder': 'yourname',
+    'profile.vanity.locked': 'Plus subscribers can claim a custom /v/yourname link.',
+    'profile.vanity.lockedCta': 'Get Plus →',
+
+    // plus paywall
+    'plus.title': 'Братик Plus',
+    'plus.heading': 'Братик Plus',
+    'plus.intro':
+      'Plus is the cosmetic tier for people who want their handle to sparkle and their friends to find them at /v/yourname.',
+    'plus.feat.nick': 'Animated rainbow nickname everywhere.',
+    'plus.feat.vanity': 'Custom /v/yourname URL.',
+    'plus.feat.gif': 'Higher fav-GIF limit (coming soon).',
+    'plus.feat.support': 'Pretty Plus badge on your profile.',
+    'plus.price': '€2.99 / month — locked in forever for early subscribers.',
+    'plus.priceNote': 'Billing is not enabled yet. We\u2019re building this part next.',
+    'plus.cta': 'Get Plus',
+    'plus.maybeLater': 'Maybe later',
+    'plus.alreadyActive': 'You already have Plus. Enjoy!',
+    'plus.openProfile': 'Open my profile',
+    'plus.soonBody':
+      'Plus billing is not live yet. Ping the admin and they can grant you Plus manually for now.',
+    'plus.fineprint':
+      "Plus is purely cosmetic — it doesn't change moderation rights or limits.",
 
     // public profile
     'pp.about': 'about',
@@ -320,6 +346,7 @@ export const STRINGS = {
     'nav.signout': 'Выйти',
     'nav.dashboard': 'Главная',
     'nav.admin': 'Админ',
+    'nav.plus': 'Plus',
 
     'common.loading': '★ Загрузка…',
     'common.cancel': 'Отмена',
@@ -442,6 +469,29 @@ export const STRINGS = {
     'profile.privacy.title': 'Напоминание о приватности',
     'profile.privacy.body':
       'Братик не требует email и телефон. Будь добрым и не делись паролями. Чтобы заблокировать, открой профиль человека.',
+    'profile.vanity.title': 'Красивая ссылка (Plus)',
+    'profile.vanity.hint': 'Выбери короткое имя. /v/yourname ведёт на твой профиль.',
+    'profile.vanity.placeholder': 'yourname',
+    'profile.vanity.locked': 'Plus-подписчики могут взять себе свою /v/yourname ссылку.',
+    'profile.vanity.lockedCta': 'Получить Plus →',
+
+    'plus.title': 'Братик Plus',
+    'plus.heading': 'Братик Plus',
+    'plus.intro':
+      'Plus — это косметическая подписка для тех, кто хочет, чтобы ник сверкал, а друзей можно было звать по /v/yourname.',
+    'plus.feat.nick': 'Анимированный радужный ник везде.',
+    'plus.feat.vanity': 'Своя короткая ссылка /v/yourname.',
+    'plus.feat.gif': 'Больше любимых GIF (скоро).',
+    'plus.feat.support': 'Симпатичный значок Plus на профиле.',
+    'plus.price': '€2.99 / месяц — фиксируется навсегда для ранних подписчиков.',
+    'plus.priceNote': 'Оплата ещё не подключена, делаем эту часть следующим шагом.',
+    'plus.cta': 'Подключить Plus',
+    'plus.maybeLater': 'Может позже',
+    'plus.alreadyActive': 'Plus у тебя уже включён. Наслаждайся!',
+    'plus.openProfile': 'Открыть мой профиль',
+    'plus.soonBody':
+      'Оплата Plus ещё не запущена. Напиши админу — он выдаст Plus вручную.',
+    'plus.fineprint': 'Plus — чисто косметика, на права и лимиты модерации не влияет.',
 
     'pp.about': 'о себе',
     'pp.favgifs': 'любимые гифки',
