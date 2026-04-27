@@ -15,6 +15,7 @@ type RouteCtx = Context<{ Bindings: Env; Variables: Vars }>;
 interface PublicProfile {
   id: string;
   username: string;
+  vanity: string | null;
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
@@ -26,31 +27,39 @@ interface PublicProfile {
   badges: string[];
 }
 
-async function loadPublicProfile(c: RouteCtx, username: string): Promise<PublicProfile | null> {
-  const db = getDb(c.env);
-  const rows = await db
-    .select({
-      id: users.id,
-      username: users.username,
-      displayName: users.displayName,
-      avatarUrl: profiles.avatarUrl,
-      bio: profiles.bio,
-      mood: profiles.mood,
-      status: profiles.status,
-      statusText: profiles.statusText,
-      theme: profiles.theme,
-      favGifs: profiles.favGifs,
-      badges: profiles.badges,
-    })
-    .from(users)
-    .innerJoin(profiles, eq(profiles.userId, users.id))
-    .where(eq(users.username, username))
-    .limit(1);
-  const r = rows[0];
-  if (!r) return null;
+const PROFILE_COLS = {
+  id: users.id,
+  username: users.username,
+  vanity: profiles.vanity,
+  displayName: users.displayName,
+  avatarUrl: profiles.avatarUrl,
+  bio: profiles.bio,
+  mood: profiles.mood,
+  status: profiles.status,
+  statusText: profiles.statusText,
+  theme: profiles.theme,
+  favGifs: profiles.favGifs,
+  badges: profiles.badges,
+} as const;
+
+function shapePublicProfile(r: {
+  id: string;
+  username: string;
+  vanity: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  mood: string | null;
+  status: string;
+  statusText: string | null;
+  theme: string;
+  favGifs: string;
+  badges: string;
+}): PublicProfile {
   return {
     id: r.id,
     username: r.username,
+    vanity: r.vanity,
     displayName: r.displayName,
     avatarUrl: r.avatarUrl,
     bio: r.bio,
@@ -63,10 +72,52 @@ async function loadPublicProfile(c: RouteCtx, username: string): Promise<PublicP
   };
 }
 
+async function loadPublicProfile(c: RouteCtx, username: string): Promise<PublicProfile | null> {
+  const db = getDb(c.env);
+  const rows = await db
+    .select(PROFILE_COLS)
+    .from(users)
+    .innerJoin(profiles, eq(profiles.userId, users.id))
+    .where(eq(users.username, username))
+    .limit(1);
+  return rows[0] ? shapePublicProfile(rows[0]) : null;
+}
+
+async function loadProfileByVanity(c: RouteCtx, vanity: string): Promise<PublicProfile | null> {
+  const db = getDb(c.env);
+  const rows = await db
+    .select(PROFILE_COLS)
+    .from(users)
+    .innerJoin(profiles, eq(profiles.userId, users.id))
+    .where(eq(profiles.vanity, vanity))
+    .limit(1);
+  return rows[0] ? shapePublicProfile(rows[0]) : null;
+}
+
+function sanitizeVanity(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const v = input.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(v)) return null;
+  return v;
+}
+
 usersRouter.get('/by-username/:username', async (c) => {
   const username = sanitizeUsername(c.req.param('username'));
   if (!username) return c.json({ error: 'invalid_username' }, 400);
   const profile = await loadPublicProfile(c, username);
+  if (!profile) return c.json({ error: 'not_found' }, 404);
+  const viewer = c.get('userId');
+  if (viewer !== profile.id && profile.status === 'invisible') {
+    profile.status = 'offline';
+    profile.statusText = null;
+  }
+  return c.json(profile);
+});
+
+usersRouter.get('/by-vanity/:vanity', async (c) => {
+  const vanity = sanitizeVanity(c.req.param('vanity'));
+  if (!vanity) return c.json({ error: 'invalid_vanity' }, 400);
+  const profile = await loadProfileByVanity(c, vanity);
   if (!profile) return c.json({ error: 'not_found' }, 404);
   const viewer = c.get('userId');
   if (viewer !== profile.id && profile.status === 'invisible') {
@@ -119,8 +170,45 @@ usersRouter.patch('/me/profile', async (c) => {
     if (body.avatarUrl.startsWith('/media/')) updates.avatarUrl = body.avatarUrl;
     else return c.json({ error: 'invalid_avatar_url' }, 400);
   }
+  if (body.vanity !== undefined) {
+    if (body.vanity === null || body.vanity === '') {
+      updates.vanity = null;
+    } else {
+      const v = sanitizeVanity(body.vanity);
+      if (!v) return c.json({ error: 'invalid_vanity' }, 400);
+      // Plus-only: gated on the `plus` badge.
+      const me = (
+        await db
+          .select({ badges: profiles.badges })
+          .from(profiles)
+          .where(eq(profiles.userId, userId))
+          .limit(1)
+      )[0];
+      const ownedBadges = JSON.parse(me?.badges ?? '[]') as string[];
+      if (!ownedBadges.includes('plus')) {
+        return c.json({ error: 'plus_required' }, 403);
+      }
+      // Don't shadow another user's @username.
+      const collision = (
+        await db.select({ id: users.id }).from(users).where(eq(users.username, v)).limit(1)
+      )[0];
+      if (collision && collision.id !== userId) {
+        return c.json({ error: 'vanity_taken' }, 409);
+      }
+      updates.vanity = v;
+    }
+  }
 
-  await db.update(profiles).set(updates).where(eq(profiles.userId, userId));
+  try {
+    await db.update(profiles).set(updates).where(eq(profiles.userId, userId));
+  } catch (err) {
+    // Unique-index collision on profiles.vanity surfaces here as a D1 error.
+    const msg = err instanceof Error ? err.message : '';
+    if (/UNIQUE/i.test(msg) && 'vanity' in updates) {
+      return c.json({ error: 'vanity_taken' }, 409);
+    }
+    throw err;
+  }
   return c.json({ ok: true });
 });
 

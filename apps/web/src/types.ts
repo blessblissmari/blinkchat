@@ -11,6 +11,7 @@ export type Theme =
 export interface Me {
   id: string;
   username: string;
+  vanity: string | null;
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
@@ -22,11 +23,13 @@ export interface Me {
   badges: string[];
   soundEnabled: boolean;
   isAdmin?: boolean;
+  isPlus?: boolean;
 }
 
 export interface PublicProfile {
   id: string;
   username: string;
+  vanity: string | null;
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;

@@ -1,5 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
-import { Save, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Save, Upload, Sparkles } from 'lucide-react';
 import { Window } from '@/components/retro/Window';
 import { Button } from '@/components/retro/Button';
 import { Avatar } from '@/components/retro/Avatar';
@@ -26,6 +27,7 @@ export function ProfileEdit() {
   const [theme, setLocalTheme] = useState<Theme>('msn-classic');
   const [favGifs, setFavGifs] = useState<string[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [vanity, setVanity] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const gifRefs = [
@@ -44,6 +46,7 @@ export function ProfileEdit() {
     setLocalTheme(me.theme);
     setFavGifs(me.favGifs ?? []);
     setSoundEnabled(me.soundEnabled);
+    setVanity(me.vanity ?? '');
   }, [me]);
 
   async function uploadAvatar(e: ChangeEvent<HTMLInputElement>) {
@@ -86,18 +89,24 @@ export function ProfileEdit() {
     e.preventDefault();
     setBusy(true);
     try {
+      const payload: Record<string, unknown> = {
+        displayName,
+        bio,
+        mood,
+        status,
+        statusText,
+        theme,
+        favGifs,
+        soundEnabled,
+      };
+      // Only include vanity if it actually changed — avoids the
+      // plus_required error path for non-Plus users.
+      if ((me?.vanity ?? '') !== vanity) {
+        payload.vanity = vanity || null;
+      }
       await api('/api/users/me/profile', {
         method: 'PATCH',
-        body: {
-          displayName,
-          bio,
-          mood,
-          status,
-          statusText,
-          theme,
-          favGifs,
-          soundEnabled,
-        },
+        body: payload,
       });
       setTheme(theme);
       await fetchMe();
@@ -174,6 +183,38 @@ export function ProfileEdit() {
               maxLength={500}
             />
           </label>
+
+          <fieldset className="bc-card p-3">
+            <legend className="text-sm text-bc-text-muted px-1 inline-flex items-center gap-1">
+              <Sparkles size={12} /> {t('profile.vanity.title')}
+            </legend>
+            {me.isPlus ? (
+              <>
+                <p className="text-xs text-bc-text-muted mb-2">
+                  {t('profile.vanity.hint')}
+                </p>
+                <div className="flex items-center gap-2">
+                  <span className="text-bc-text-muted text-sm">/v/</span>
+                  <input
+                    className="bc-input flex-1"
+                    value={vanity}
+                    onChange={(e) =>
+                      setVanity(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))
+                    }
+                    maxLength={20}
+                    placeholder={t('profile.vanity.placeholder')}
+                  />
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-bc-text-muted">
+                {t('profile.vanity.locked')}{' '}
+                <Link to="/plus" className="bc-nick-plus font-semibold underline">
+                  {t('profile.vanity.lockedCta')}
+                </Link>
+              </p>
+            )}
+          </fieldset>
 
           <div className="flex flex-wrap items-center gap-4">
             <StatusPicker value={status} onChange={setStatus} />

@@ -28,6 +28,7 @@ export const profiles = sqliteTable('profiles', {
   favGifs: text('fav_gifs').notNull().default('[]'),
   badges: text('badges').notNull().default('[]'),
   soundEnabled: integer('sound_enabled').notNull().default(1),
+  vanity: text('vanity'),
   updatedAt: integer('updated_at').notNull(),
 });
 
