@@ -8,7 +8,7 @@ import { ThemeSwitcher } from '@/components/retro/ThemeSwitcher';
 import { Badge } from '@/components/retro/Badge';
 import { useAuth } from '@/store/auth';
 import { setTheme } from '@/store/theme';
-import { api, ApiError } from '@/lib/api';
+import { api, apiUrl, ApiError } from '@/lib/api';
 import { toast } from '@/components/retro/Toaster';
 import type { Status, Theme } from '@/types';
 import { useT } from '@/i18n';
@@ -201,7 +201,7 @@ export function ProfileEdit() {
                   <div className="aspect-square border border-bc-border rounded-md grid place-items-center bg-bc-surface-alt overflow-hidden">
                     {favGifs[i] ? (
                       <img
-                        src={favGifs[i]}
+                        src={apiUrl(favGifs[i] ?? '')}
                         alt={`fav ${i + 1}`}
                         className="w-full h-full object-cover"
                       />

@@ -8,7 +8,7 @@ import { Badge } from '@/components/retro/Badge';
 import { Lightbox } from '@/components/retro/Lightbox';
 import { setTheme } from '@/store/theme';
 import { useAuth } from '@/store/auth';
-import { api, ApiError } from '@/lib/api';
+import { api, apiUrl, ApiError } from '@/lib/api';
 import { toast } from '@/components/retro/Toaster';
 import type { GuestbookEntry, PublicProfile as PP } from '@/types';
 import { renderBody, relativeTime } from '@/lib/text';
@@ -157,7 +157,7 @@ export function PublicProfile() {
                       aria-label="Open GIF"
                     >
                       <img
-                        src={g}
+                        src={apiUrl(g)}
                         alt=""
                         className="w-full h-full object-cover"
                         loading="lazy"

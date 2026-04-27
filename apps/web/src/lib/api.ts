@@ -21,6 +21,18 @@ interface ApiOptions {
   contentType?: string;
 }
 
+/**
+ * In prod (Pages) we point at the Worker URL via `VITE_API_URL`. In dev the
+ * Vite proxy forwards `/api`, `/ws`, `/media`, `/config` to localhost:8787 so
+ * we leave the prefix empty.
+ */
+export const API_BASE: string = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
+export function apiUrl(path: string): string {
+  if (/^https?:/i.test(path)) return path;
+  return `${API_BASE}${path}`;
+}
+
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     'X-BlinkChat-Client': 'web',
@@ -33,7 +45,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(opts.body);
   }
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: opts.method ?? 'GET',
     credentials: 'include',
     headers,

@@ -21,10 +21,13 @@ export async function createSession(
   await env.KV.put(`sess:${token}`, JSON.stringify(record), {
     expirationTtl: SESSION_TTL_SECONDS,
   });
+  const isHttps = new URL(c.req.url).protocol === 'https:';
   setCookie(c, COOKIE_NAME, token, {
     httpOnly: true,
-    secure: new URL(c.req.url).protocol === 'https:',
-    sameSite: 'Lax',
+    secure: isHttps,
+    // In prod the API and Pages live on different subdomains, so we need
+    // `SameSite=None; Secure`. Locally we keep `Lax` so cookies work over http.
+    sameSite: isHttps ? 'None' : 'Lax',
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
   });

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 /**
  * Fullscreen image lightbox. Wraps a single src; controlled via parent state.
@@ -32,7 +33,7 @@ export function Lightbox({ src, alt, onClose }: { src: string; alt?: string; onC
         <X size={16} />
       </button>
       <img
-        src={src}
+        src={apiUrl(src)}
         alt={alt ?? ''}
         onClick={(e) => e.stopPropagation()}
         className="max-w-[90vw] max-h-[90vh] rounded-md border border-bc-border shadow-2xl"
