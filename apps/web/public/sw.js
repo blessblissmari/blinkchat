@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
     icon: data.icon || '/icon.svg',
     badge: data.badge || '/icon.svg',
     tag: data.tag,
-    renotify: true,
+    renotify: Boolean(data.tag),
     data: { url: data.url || '/', ...(data.data || {}) },
   };
   event.waitUntil(self.registration.showNotification(title, options));

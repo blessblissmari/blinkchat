@@ -158,7 +158,9 @@ export class Room implements DurableObject {
         kind,
         createdAt,
       });
-      this.maybePushRoom(from, kind, body);
+      this.maybePushRoom(from, kind, body).catch((err) => {
+        console.error('maybePushRoom', err);
+      });
     }
   }
 
