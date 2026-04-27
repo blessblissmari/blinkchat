@@ -25,7 +25,10 @@ import { dmChannelId } from './lib/ids';
 export { DMChannel } from './do/DMChannel';
 export { Room } from './do/Room';
 
-const app = new Hono<{ Bindings: Env; Variables: Vars }>();
+// strict: false — treat /api/foo and /api/foo/ as the same route. The
+// frontend hits some endpoints with a trailing slash (e.g. /api/rooms/)
+// and Hono's default strict matcher would 404 those.
+const app = new Hono<{ Bindings: Env; Variables: Vars }>({ strict: false });
 
 app.use('*', async (c, next) => {
   const allowed = (c.env.APP_ORIGIN || '*')
