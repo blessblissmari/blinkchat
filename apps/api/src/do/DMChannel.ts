@@ -16,6 +16,7 @@ import * as schema from '../db/schema';
 import type { Env } from '../env';
 import { ulid } from '../lib/ids';
 import { sanitizeText } from '../lib/sanitize';
+import { dispatchPushToUser } from '../lib/push';
 
 interface ClientInfo {
   userId: string;
@@ -112,6 +113,7 @@ export class DMChannel implements DurableObject {
         // Persist as a "nudge" message so the recipient sees it offline too.
         const id = await this.persist(from.userId, buddyId, '', 'nudge');
         this.broadcast({ type: 'msg', id, senderId: from.userId, body: '', kind: 'nudge', createdAt: Date.now() });
+        this.maybePush(from, buddyId, 'nudge', '');
         return;
       }
       case 'wink': {
@@ -129,6 +131,7 @@ export class DMChannel implements DurableObject {
           kind: 'wink',
           createdAt: Date.now(),
         });
+        this.maybePush(from, buddyId, 'wink', name);
         return;
       }
       case 'msg': {
@@ -149,6 +152,7 @@ export class DMChannel implements DurableObject {
           kind,
           createdAt: Date.now(),
         });
+        this.maybePush(from, buddyId, kind, body);
         return;
       }
       default:
@@ -175,6 +179,34 @@ export class DMChannel implements DurableObject {
       createdAt: Date.now(),
     });
     return id;
+  }
+
+  private maybePush(from: ClientInfo, buddyId: string, kind: string, body: string): void {
+    // If the recipient has any open WS in this DO, no push needed.
+    if ([...this.clients].some((c) => c.userId === buddyId)) return;
+    const title = `Братик · ${from.username}`;
+    let preview: string;
+    switch (kind) {
+      case 'nudge':
+        preview = '👋 nudge!';
+        break;
+      case 'wink':
+        preview = `wink: ${body}`;
+        break;
+      case 'gif':
+        preview = '🎞 gif';
+        break;
+      default:
+        preview = body.length > 120 ? body.slice(0, 117) + '…' : body;
+    }
+    dispatchPushToUser(this.env, null, buddyId, {
+      title,
+      body: preview,
+      icon: '/icon.svg',
+      tag: `dm:${from.userId}`,
+      url: `/dm/${from.username}`,
+      data: { kind: 'dm', from: from.username },
+    });
   }
 
   private broadcast(payload: unknown): void {

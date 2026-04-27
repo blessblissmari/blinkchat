@@ -275,6 +275,17 @@ export const STRINGS = {
     'err.cannot_edit': "You can't edit this message.",
     'err.edit_window_expired': 'Edit window has expired (15 min).',
     'err.invalid_emoji': 'Pick a reaction from the list.',
+
+    // web push
+    'push.section.title': 'Notifications',
+    'push.section.hint': 'Get pinged when you receive a message while the app is closed.',
+    'push.toggle.subscribe': 'Enable push',
+    'push.toggle.on': 'Push enabled',
+    'push.toggle.off': 'Push disabled',
+    'push.toggle.denied': 'Blocked in browser',
+    'push.toggle.error': "Couldn't update notifications.",
+    'push.test.button': 'Send test',
+    'push.test.sent': 'Test push sent',
   },
 
   ru: {
@@ -530,6 +541,17 @@ export const STRINGS = {
     'err.cannot_edit': 'Это сообщение нельзя редактировать.',
     'err.edit_window_expired': 'Время на редактирование вышло (15 мин).',
     'err.invalid_emoji': 'Выбери реакцию из списка.',
+
+    // web push
+    'push.section.title': 'Уведомления',
+    'push.section.hint': 'Будем стучать в браузер, когда придёт сообщение в закрытой вкладке.',
+    'push.toggle.subscribe': 'Включить пуши',
+    'push.toggle.on': 'Пуши включены',
+    'push.toggle.off': 'Пуши выключены',
+    'push.toggle.denied': 'Браузер заблокировал',
+    'push.toggle.error': 'Не получилось переключить уведомления.',
+    'push.test.button': 'Тест',
+    'push.test.sent': 'Тестовый пуш отправлен',
   },
 } as const;
 
